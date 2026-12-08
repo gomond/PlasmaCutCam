@@ -12,10 +12,35 @@ Requires macOS 14+ and Xcode (or the Xcode command line tools).
 open build/PlasmaCutCam.app
 ```
 
-Copy `build/PlasmaCutCam.app` to `/Applications` if you like. It is ad-hoc signed, so the first
-time you may need to right-click → Open.
-
 Development: `swift build`, `swift test`, `swift run PlasmaCutCam`.
+
+## Installing (DMG)
+
+```bash
+./scripts/make_dmg.sh           # builds the app, then build/PlasmaCutCam-1.0.dmg
+```
+
+The disk image holds the app, an Applications shortcut to drag it onto, the sample drawings and
+a short read-me. The `pcc` command-line tool is inside the app; to use it from Terminal:
+
+```bash
+sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/PlasmaCutCam.app/Contents/MacOS/pcc /usr/local/bin/pcc
+```
+
+`VERSION=1.1 ./scripts/make_dmg.sh` sets the version, and `SKIP_BUILD=1` packages the app that's
+already built.
+
+**Gatekeeper.** Without an Apple Developer ID the app is ad-hoc signed and not notarized. It runs
+normally on the Mac that built it. On another Mac, the first launch of a downloaded copy is
+blocked ("Apple could not verify…"): open **System Settings → Privacy & Security**, scroll down
+and click **Open Anyway** next to PlasmaCutCam. That's needed once. With a paid Apple Developer
+account the script can sign and notarize so there is no warning:
+
+```bash
+DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=myprofile ./scripts/make_dmg.sh
+```
+
+(Create the notary profile once with `xcrun notarytool store-credentials myprofile`.)
 
 ## Features
 
@@ -129,6 +154,6 @@ Sources/CAMCore        geometry (offset, chaining), DXF/SVG import, model, toolp
 Sources/PlasmaCutCam   SwiftUI/AppKit Mac app
 Sources/pcc            command-line front end
 Tests/CAMCoreTests     unit tests
-scripts/               build_app.sh, make_icon.swift, make_samples.py
+scripts/               build_app.sh, make_dmg.sh, make_icon.swift, make_samples.py
 Samples/               test drawings
 ```

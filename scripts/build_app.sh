@@ -15,6 +15,7 @@ echo "==> Assembling bundle"
 rm -rf "$APP" "$WORK"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WORK"
 cp "$BIN/PlasmaCutCam" "$APP/Contents/MacOS/PlasmaCutCam"
+cp "$BIN/pcc" "$APP/Contents/MacOS/pcc"      # command-line tool travels inside the app
 cp "$BIN/pcc" "$ROOT/build/pcc"
 
 echo "==> Icon"
@@ -27,7 +28,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-VERSION="1.0"
+VERSION="${VERSION:-1.0}"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
