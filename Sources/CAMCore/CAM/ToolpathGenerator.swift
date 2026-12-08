@@ -85,6 +85,10 @@ public enum ToolpathGenerator {
             }
         }
 
+        // Parts nested inside another part's hole must be cut before that part (once the host is cut
+        // free it can shift or tip, and the hole's slug drops away).
+        let hosts = containment(project, classes: classCache)
+
         // Layers explicitly assigned to an operation are excluded from "all layers" operations.
         let claimedLayers = Set(project.operations.filter { $0.enabled }.flatMap { $0.layers })
 
@@ -106,9 +110,14 @@ public enum ToolpathGenerator {
             // Order placements nearest-neighbour.
             var remaining = project.placements.filter { perDrawing[$0.drawingID] != nil }
             while !remaining.isEmpty {
+                // Only placements with no uncut parts nested inside them are eligible.
+                let pending = Set(remaining.map { $0.id })
+                var eligible = Set(remaining.map { $0.id })
+                for (child, host) in hosts where pending.contains(child) { eligible.remove(host) }
+                if eligible.isEmpty { eligible = pending }   // safety net; containment can't be cyclic
                 var bestIdx = 0
                 var bestD = Double.infinity
-                for (i, p) in remaining.enumerated() {
+                for (i, p) in remaining.enumerated() where eligible.contains(p.id) {
                     guard let d = project.drawing(p.drawingID) else { continue }
                     let bb = p.placedBounds(for: d.bounds)
                     let dist = bb.distance(to: position)
@@ -147,6 +156,43 @@ public enum ToolpathGenerator {
         var seen = Set<String>()
         tp.warnings = tp.warnings.filter { seen.insert($0).inserted }
         return tp
+    }
+
+    // MARK: - Containment
+
+    /// Maps each placement that sits inside a hole of another placement to that host placement.
+    static func containment(_ project: Project, classes: [UUID: (depth: [Int], parent: [Int?])]) -> [UUID: UUID] {
+        struct Info { let id: UUID; let bounds: Rect; let probe: Vec2?; let holes: [Polyline] }
+        var infos: [Info] = []
+        for p in project.placements {
+            guard let d = project.drawing(p.drawingID), let cls = classes[d.id] else { continue }
+            let m = p.transform(for: d.bounds)
+            var probe: Vec2?
+            var holes: [Polyline] = []
+            for (i, c) in d.contours.enumerated() where c.polyline.closed {
+                let depth = cls.depth[i]
+                if depth == 0 && probe == nil, let v = c.polyline.vertices.first { probe = m.apply(v.p) }
+                if depth >= 0 && depth % 2 == 1 { holes.append(c.polyline.transformed(m)) }
+            }
+            infos.append(Info(id: p.id, bounds: p.placedBounds(for: d.bounds), probe: probe, holes: holes))
+        }
+        var host: [UUID: UUID] = [:]
+        var hostArea: [UUID: Double] = [:]
+        for child in infos {
+            guard let probe = child.probe else { continue }
+            for parent in infos where parent.id != child.id && !parent.holes.isEmpty {
+                let pb = parent.bounds.expanded(by: 1e-6)
+                guard pb.contains(child.bounds.min) && pb.contains(child.bounds.max) else { continue }
+                for h in parent.holes {
+                    let hb = h.bounds
+                    guard hb.contains(probe), h.contains(probe) else { continue }
+                    // innermost host wins (smallest hole)
+                    let area = hb.width * hb.height
+                    if area < hostArea[child.id] ?? .infinity { host[child.id] = parent.id; hostArea[child.id] = area }
+                }
+            }
+        }
+        return host
     }
 
     // MARK: - Loops

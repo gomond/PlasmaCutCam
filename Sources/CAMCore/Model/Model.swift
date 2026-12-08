@@ -110,11 +110,67 @@ public struct Sheet: Codable, Hashable, Sendable {
     public init() {}
 }
 
+public enum NestMethod: String, Codable, CaseIterable, Sendable, Identifiable {
+    case trueShape, rectangular
+    public var id: String { rawValue }
+    public var label: String { self == .trueShape ? "True shape" : "Rectangular (bounding box)" }
+}
+
+public enum NestGravity: String, Codable, CaseIterable, Sendable, Identifiable {
+    case left, bottom
+    public var id: String { rawValue }
+    public var label: String { self == .left ? "Pack to the left (X)" : "Pack to the bottom (Y)" }
+}
+
 public struct NestSettings: Codable, Hashable, Sendable {
+    /// Minimum gap between part outlines (mm).
     public var spacing: Double = 6
+    /// Minimum distance from the sheet edge (mm).
     public var margin: Double = 10
-    public var allowRotation: Bool = true
+    public var method: NestMethod = .trueShape
+    /// Rotation increment in degrees; 0 = parts keep their drawing orientation.
+    public var rotationStep: Double = 90
+    public var gravity: NestGravity = .left
+    /// Allow small parts to be nested inside the holes of bigger parts.
+    public var partsInHoles: Bool = true
+    /// True-shape raster cell size in mm (0 = automatic).
+    public var resolution: Double = 0
+
     public init() {}
+
+    /// Rectangular nesting can only use 90° turns.
+    public var allows90: Bool {
+        rotationStep > 0 && abs(90.0.truncatingRemainder(dividingBy: rotationStep)) < 1e-9
+    }
+
+    /// Rotation angles to try, in degrees.
+    public var rotations: [Double] {
+        guard rotationStep > 0 else { return [0] }
+        let step = Swift.max(1, rotationStep)
+        return Array(stride(from: 0.0, to: 360.0 - 1e-9, by: step))
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case spacing, margin, method, rotationStep, gravity, partsInHoles, resolution
+    }
+    enum LegacyKeys: String, CodingKey { case allowRotation }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        let d = NestSettings()
+        spacing = try c.decodeIfPresent(Double.self, forKey: .spacing) ?? d.spacing
+        margin = try c.decodeIfPresent(Double.self, forKey: .margin) ?? d.margin
+        method = try c.decodeIfPresent(NestMethod.self, forKey: .method) ?? d.method
+        if let step = try c.decodeIfPresent(Double.self, forKey: .rotationStep) {
+            rotationStep = step
+        } else if let allow = try legacy.decodeIfPresent(Bool.self, forKey: .allowRotation) {
+            rotationStep = allow ? 90 : 0
+        }
+        gravity = try c.decodeIfPresent(NestGravity.self, forKey: .gravity) ?? d.gravity
+        partsInHoles = try c.decodeIfPresent(Bool.self, forKey: .partsInHoles) ?? d.partsInHoles
+        resolution = try c.decodeIfPresent(Double.self, forKey: .resolution) ?? d.resolution
+    }
 }
 
 public struct MachineSettings: Codable, Hashable, Sendable {

@@ -95,6 +95,10 @@ final class AppModel {
     private(set) var timeline = SimTimeline()
     private var simTimer: Timer?
 
+    // nesting
+    var nestProgress: Double?
+    private var nestFlag: NestCancelFlag?
+
     // undo
     private var undoStack: [Project] = []
     private var redoStack: [Project] = []
@@ -351,12 +355,44 @@ final class AppModel {
 
     // MARK: Editing helpers
 
+    /// Lays out all parts in the background; `nestProgress` is non-nil while it runs.
     func nest() {
-        let res = Nester.nest(project)
+        guard nestProgress == nil, !project.drawings.isEmpty else { return }
+        let snapshot = project
+        let flag = NestCancelFlag()
+        nestFlag = flag
+        nestProgress = 0
+        Task.detached(priority: .userInitiated) {
+            var lastReport = Date.distantPast
+            let res = Nester.nest(snapshot) { f in
+                if flag.isSet { return false }
+                let now = Date()
+                if now.timeIntervalSince(lastReport) > 0.05 {
+                    lastReport = now
+                    Task { @MainActor in
+                        if self.nestFlag === flag && self.nestProgress != nil { self.nestProgress = f }
+                    }
+                }
+                return true
+            }
+            await MainActor.run { self.finishNest(res, flag: flag) }
+        }
+    }
+
+    func cancelNest() { nestFlag?.set() }
+
+    private func finishNest(_ res: Nester.Result, flag: NestCancelFlag) {
+        guard nestFlag === flag else { return }
+        nestFlag = nil
+        nestProgress = nil
+        if res.cancelled { message = "Nesting cancelled – layout unchanged."; return }
         breakUndoCoalescing()
         project.placements = res.placements
         selection = []
-        message = res.unplaced > 0 ? "\(res.unplaced) part(s) did not fit on the sheet." : "Nested \(res.placements.count) part(s)."
+        let used = String(format: "%.0f%%", res.utilization * 100)
+        message = res.unplaced > 0
+            ? "\(res.unplaced) part(s) did not fit on the sheet. \(res.placements.count) nested, \(used) of the sheet used."
+            : "Nested \(res.placements.count) part(s) – \(used) of the sheet used."
         fitRequest += 1
     }
 
@@ -471,4 +507,12 @@ enum ToolLibrary {
         enc.outputFormatting = [.prettyPrinted]
         try enc.encode(tools).write(to: url)
     }
+}
+
+/// Thread-safe cancel flag for background nesting.
+final class NestCancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+    func set() { lock.lock(); value = true; lock.unlock() }
 }

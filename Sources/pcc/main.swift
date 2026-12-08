@@ -9,12 +9,20 @@ import CAMCore
 
 func usage() -> Never {
     print("""
-    usage: pcc <file.dxf|file.svg|project.pcc> [options]
+    usage: pcc <file.dxf|file.svg>[=qty] ... [options]
+           pcc <project.pcc> [options]
       --post <id>         post processor (\(PostLibrary.all().map { $0.id }.joined(separator: ", ")))
       --kerf <mm>         kerf width of the cutting tool
       --feed <mm/min>     cut feed rate
-      --qty <n>           number of copies (nested)
+      --qty <n>           copies of each drawing without its own =qty (default 1)
       --sheet <WxH>       sheet size in mm (default 1220x1220)
+      --nest <true|rect>  true-shape (default) or rectangular nesting
+      --rotate <deg>      nest rotation step: 0 (none), 180, 90 (default), 45, 15 ...
+      --gravity <left|bottom>  pack direction for true-shape nesting
+      --spacing <mm>      gap between parts (default 6)
+      --margin <mm>       sheet edge margin (default 10)
+      --no-holes          don't nest parts inside holes of other parts
+      --res <mm>          true-shape grid cell size (default: automatic)
       --scale <f>         scale drawing (e.g. 25.4 for inch drawings)
       --inch              output G-code in inches
       -o <file>           G-code output file (default: stdout)
@@ -25,17 +33,20 @@ func usage() -> Never {
 }
 
 var args = Array(CommandLine.arguments.dropFirst())
-guard let input = args.first, !input.hasPrefix("-") else { usage() }
-args.removeFirst()
+var inputs: [String] = []
+while let a = args.first, !a.hasPrefix("-") { inputs.append(a); args.removeFirst() }
+guard let input = inputs.first else { usage() }
 
 var opts: [String: String] = [:]
 var flags: Set<String> = []
 while !args.isEmpty {
     let a = args.removeFirst()
-    if a == "--inch" { flags.insert(a); continue }
+    if a == "--inch" || a == "--no-holes" { flags.insert(a); continue }
     guard !args.isEmpty else { usage() }
     opts[a] = args.removeFirst()
 }
+
+func log(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
 var project: Project
 let url = URL(fileURLWithPath: input)
@@ -44,18 +55,38 @@ do {
         project = try Project.decode(Data(contentsOf: url))
     } else {
         project = Project()
-        let res = try Importer.importFile(url)
-        for w in res.warnings { FileHandle.standardError.write("import: \(w)\n".data(using: .utf8)!) }
-        FileHandle.standardError.write("units: \(res.unitsNote)\n".data(using: .utf8)!)
-        project.name = url.deletingPathExtension().lastPathComponent
-        let d = Drawing(name: project.name, contours: res.contours, scale: Double(opts["--scale"] ?? "1") ?? 1,
-                        quantity: Int(opts["--qty"] ?? "1") ?? 1)
-        project.add(d)
+        for spec in inputs {
+            // "part.dxf=5" -> 5 copies
+            var path = spec
+            var qty = Int(opts["--qty"] ?? "1") ?? 1
+            if let eq = spec.lastIndex(of: "="), let n = Int(spec[spec.index(after: eq)...]) {
+                path = String(spec[..<eq]); qty = n
+            }
+            let u = URL(fileURLWithPath: path)
+            let res = try Importer.importFile(u)
+            for w in res.warnings { log("import: \(w)") }
+            log("\(u.lastPathComponent): \(res.unitsNote)")
+            let name = u.deletingPathExtension().lastPathComponent
+            if project.drawings.isEmpty { project.name = name }
+            project.add(Drawing(name: name, contours: res.contours, scale: Double(opts["--scale"] ?? "1") ?? 1,
+                                quantity: qty))
+        }
         if let sheet = opts["--sheet"] {
             let p = sheet.lowercased().split(separator: "x").compactMap { Double($0) }
             if p.count == 2 { project.sheet.width = p[0]; project.sheet.height = p[1] }
         }
-        project.placements = Nester.nest(project).placements
+        if let m = opts["--nest"] { project.nest.method = m.hasPrefix("rect") ? .rectangular : .trueShape }
+        if let r = opts["--rotate"].flatMap(Double.init) { project.nest.rotationStep = r }
+        if let g = opts["--gravity"] { project.nest.gravity = g.hasPrefix("b") ? .bottom : .left }
+        if let v = opts["--spacing"].flatMap(Double.init) { project.nest.spacing = v }
+        if let v = opts["--margin"].flatMap(Double.init) { project.nest.margin = v }
+        if flags.contains("--no-holes") { project.nest.partsInHoles = false }
+        if let v = opts["--res"].flatMap(Double.init) { project.nest.resolution = v }
+        let start = Date()
+        let res = Nester.nest(project)
+        project.placements = res.placements
+        log(String(format: "nest: %d placed, %d did not fit, %.1f%% of sheet used (%.2f s)",
+                   res.placements.count, res.unplaced, res.utilization * 100, Date().timeIntervalSince(start)))
     }
 } catch {
     FileHandle.standardError.write("error: \(error.localizedDescription)\n".data(using: .utf8)!)

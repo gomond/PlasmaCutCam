@@ -30,6 +30,12 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 CanvasView(model: model)
                     .frame(minWidth: 400, minHeight: 300)
+                    .overlay(alignment: .top) {
+                        if let f = model.nestProgress {
+                            NestProgressView(fraction: f) { model.cancelNest() }
+                                .padding(.top, 12)
+                        }
+                    }
                     .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                         for p in providers {
                             _ = p.loadObject(ofClass: URL.self) { url, _ in
@@ -63,8 +69,8 @@ struct ContentView: View {
         }
         ToolbarItemGroup {
             Button { model.nest() } label: { Label("Nest", systemImage: "square.grid.3x2") }
-                .help("Nest all parts on the sheet")
-                .disabled(model.project.drawings.isEmpty)
+                .help("Nest all parts on the sheet (⌘K)")
+                .disabled(model.project.drawings.isEmpty || model.nestProgress != nil)
             Button { model.fitRequest += 1 } label: { Label("Fit", systemImage: "arrow.up.left.and.arrow.down.right") }
                 .help("Zoom to fit (F, or double-click)")
             Toggle(isOn: $model.showRapids) { Label("Rapids", systemImage: "arrow.triangle.swap") }
@@ -157,5 +163,24 @@ struct GCodePanel: View {
             Divider()
             CodeTextView(text: model.gcode)
         }
+    }
+}
+
+struct NestProgressView: View {
+    let fraction: Double
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ProgressView().controlSize(.small)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nesting…").font(.callout.weight(.medium))
+                ProgressView(value: fraction).frame(width: 180)
+            }
+            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .shadow(radius: 4, y: 2)
     }
 }

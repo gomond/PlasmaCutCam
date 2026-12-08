@@ -5,10 +5,33 @@ public enum Nester {
     public struct Result {
         public var placements: [Placement]
         public var unplaced: Int
+        /// Fraction of the usable sheet area covered by part material (0...1).
+        public var utilization: Double = 0
+        public var cancelled = false
     }
 
-    /// Lays out `quantity` copies of every drawing on the sheet using a skyline packer.
-    public static func nest(_ project: Project) -> Result {
+    /// Lays out `quantity` copies of every drawing using the method chosen in the nest settings.
+    /// `progress` receives 0...1 and returns false to cancel.
+    public static func nest(_ project: Project, progress: ((Double) -> Bool)? = nil) -> Result {
+        switch project.nest.method {
+        case .trueShape: return TrueShapeNester.nest(project, progress: progress)
+        case .rectangular: return nestRectangular(project)
+        }
+    }
+
+    /// Material area of a drawing (outer areas minus holes).
+    public static func materialArea(_ d: Drawing) -> Double {
+        let closed = d.contours.map { $0.polyline }
+        let (depth, _) = Chainer.nestingDepths(closed)
+        var a = 0.0
+        for (i, pl) in closed.enumerated() where pl.closed && depth[i] >= 0 {
+            a += depth[i] % 2 == 0 ? abs(pl.signedArea) : -abs(pl.signedArea)
+        }
+        return Swift.max(0, a)
+    }
+
+    /// Bounding-box skyline packer.
+    public static func nestRectangular(_ project: Project) -> Result {
         let sp = project.nest.spacing
         let margin = project.nest.margin
         let sw = project.sheet.width - 2 * margin
@@ -72,7 +95,7 @@ public enum Nester {
 
         for it in items {
             var options: [(w: Double, h: Double, rot: Double)] = [(it.w, it.h, 0)]
-            if project.nest.allowRotation && abs(it.w - it.h) > 1e-6 { options.append((it.h, it.w, 90)) }
+            if project.nest.allows90 && abs(it.w - it.h) > 1e-6 { options.append((it.h, it.w, 90)) }
             var chosen: (x: Double, y: Double, w: Double, h: Double, rot: Double)?
             var bestTop = Double.infinity
             for o in options {
@@ -85,7 +108,10 @@ public enum Nester {
             place(c.x, c.y, c.w, c.h)
             placements.append(Placement(drawingID: it.drawing.id, position: Vec2(margin + c.x, margin + c.y), rotation: c.rot))
         }
-        return Result(placements: placements, unplaced: unplaced)
+        var used = 0.0
+        for p in placements { if let d = project.drawing(p.drawingID) { used += materialArea(d) } }
+        let usable = Swift.max(1, (project.sheet.width - 2 * margin) * (project.sheet.height - 2 * margin))
+        return Result(placements: placements, unplaced: unplaced, utilization: used / usable)
     }
 
     /// A simple free spot for a newly imported part (to the right of / above existing parts).

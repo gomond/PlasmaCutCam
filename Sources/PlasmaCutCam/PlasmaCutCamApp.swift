@@ -106,7 +106,26 @@ enum DebugSnapshot {
                     shot(i + 1)
                 }
             }
-            shot(0)
+            func snap(_ name: String) {
+                if let v = NSApp.windows.first(where: { $0.isVisible })?.contentView,
+                   let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?
+                        .write(to: URL(fileURLWithPath: "\(prefix)-\(name).png"))
+                }
+            }
+            // PCC_NEST=1 runs the nester first (PCC_NEST=overlay also captures the progress overlay).
+            if let n = env["PCC_NEST"] {
+                model.nest()
+                func waitForNest(_ t: Int) {
+                    if model.nestProgress == nil || t > 600 { shot(0); return }
+                    if n == "overlay" && t == 3 { snap("nesting") }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { waitForNest(t + 1) }
+                }
+                waitForNest(0)
+            } else {
+                shot(0)
+            }
         }
     }
 }

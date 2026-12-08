@@ -24,7 +24,7 @@ Development: `swift build`, `swift test`, `swift run PlasmaCutCam`.
 | Import | DXF (ASCII: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE with bulges, ELLIPSE, SPLINE, INSERT/blocks, OCS mirroring, `$INSUNITS`) and SVG (paths incl. curves/arcs, rect, circle, ellipse, polygon, groups, transforms, Inkscape layers). Loose segments are chained into contours (0.05 mm gap tolerance). Drop files onto the sheet to import. |
 | Units | Work in mm or inches. Per-part unit override (treat a unitless DXF as inches) and scale factor. |
 | Parts | Multiple parts per job, quantities, copies, drag to move (⌥ snaps to 1 mm), arrow-key nudge, rotate (R / ⇧R or any angle), mirror, duplicate, delete. |
-| Nesting | Rectangular (bounding-box) skyline nesting with part spacing, sheet margin and optional 90° rotation. |
+| Nesting | **True-shape nesting**: parts interlock by their real outline, small parts drop into the holes of bigger ones (and are cut before the part around them), rotation in 180°/90°/45°/15° steps, pack-left or pack-down gravity, part spacing, sheet margin, runs in the background with progress and Cancel. Rectangular (bounding-box) nesting is still available. |
 | Operations | **Plasma cut** (kerf compensation: auto outside/inside, outside, inside, on-line, extra allowance), **Mark/etch** (on-line, marker tool), **Center punch** (spots hole centres up to a diameter). Operations run in list order and can be limited to layers and/or parts. Layers named *etch/mark/scribe/engrave* automatically get a marking operation; layers claimed by an operation are skipped by "all layers" operations. |
 | Toolpaths | Arc-preserving kerf offset (true G2/G3 output), cut direction (standard: outer CW / holes CCW, or reversed), lead-in (line/arc, angle/sweep), lead-out, overcut, start point (longest edge / nearest / sharpest corner), automatic lead shrinking in small holes, small-hole speed reduction, inside-out cut order (holes before the part, nested parts handled), nearest-neighbour ordering. |
 | Tools | Tool library / cut chart: kerf, feed, pierce height, pierce delay, cut height, THC flag, amps, pressure, notes. Save as default library for new jobs. |
@@ -32,7 +32,7 @@ Development: `swift build`, `swift test`, `swift run PlasmaCutCam`.
 | Estimates | Pierce count, cut length, rapid length, run time. Warnings for open contours, features too small for the kerf, parts off the sheet. |
 | Posts | **MASSO with MASSO DTHC (default)**, Mach3/Mach4 THC (G31 touch-off), generic RS-274 fixed Z, LinuxCNC QtPlasmaC, GRBL/FluidNC (no Z). Editable JSON templates. |
 | Files | Jobs saved as `.pcc` (JSON). Undo/redo. |
-| CLI | `build/pcc drawing.dxf --qty 10 --post qtplasmac -o out.ngc --png preview.png` |
+| CLI | `build/pcc drawing.dxf --qty 10 --post qtplasmac -o out.ngc --png preview.png`; several drawings with their own quantities: `build/pcc ring.dxf=4 washer.dxf=30 --sheet 1220x800 --rotate 45 -o job.nc` (run `build/pcc` alone for all options) |
 
 ## Using it
 
@@ -105,9 +105,21 @@ Variables (lengths/feeds already converted to the job units):
 **Always dry-run new G-code** (torch off, or air only) before cutting. Check the dwell (`G4 P`)
 units and touch-off sequence for your controller.
 
+## How true-shape nesting works
+
+Each part is rasterised onto a fine grid (about 0.5–1.5 mm per cell, chosen from the sheet
+size and spacing, or set with *Accuracy*). The raster is conservative: a cell is marked whenever
+any material touches it, so parts can never come closer than the spacing, only up to about one
+grid cell further apart. Parts are placed largest first at the first free spot in the gravity
+direction, trying every allowed rotation; between rotations it prefers the narrowest result, then
+the lowest centre of mass. Holes stay free, so smaller parts fill them. Holes are taken only
+from layers that a plasma-cut operation cuts through, so an etched circle is not a hole.
+If an open contour lies outside a part's outer boundary (a broken outline), that part is nested
+as its bounding box.
+
 ## Not (yet) included compared with SheetCAM
 
-True-shape nesting, multiple sheets, text/font tools, Lua scripting posts, tabs/bridges,
+Multiple sheets, nesting around existing sheet offcuts, text/font tools, Lua scripting posts, tabs/bridges,
 plate alignment, rotary tube cutting, binary DXF, and per-hole lead overrides.
 
 ## Project layout
