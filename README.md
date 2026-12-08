@@ -1,0 +1,122 @@
+# PlasmaCutCam
+
+A native macOS (Apple Silicon) CAM program for CNC plasma tables, covering the core
+SheetCAM workflow: import a drawing → assign operations and tools → nest → simulate → post G-code.
+
+## Build & run
+
+Requires macOS 14+ and Xcode (or the Xcode command line tools).
+
+```bash
+./scripts/build_app.sh          # builds build/PlasmaCutCam.app and build/pcc
+open build/PlasmaCutCam.app
+```
+
+Copy `build/PlasmaCutCam.app` to `/Applications` if you like. It is ad-hoc signed, so the first
+time you may need to right-click → Open.
+
+Development: `swift build`, `swift test`, `swift run PlasmaCutCam`.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| Import | DXF (ASCII: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE with bulges, ELLIPSE, SPLINE, INSERT/blocks, OCS mirroring, `$INSUNITS`) and SVG (paths incl. curves/arcs, rect, circle, ellipse, polygon, groups, transforms, Inkscape layers). Loose segments are chained into contours (0.05 mm gap tolerance). Drop files onto the sheet to import. |
+| Units | Work in mm or inches. Per-part unit override (treat a unitless DXF as inches) and scale factor. |
+| Parts | Multiple parts per job, quantities, copies, drag to move (⌥ snaps to 1 mm), arrow-key nudge, rotate (R / ⇧R or any angle), mirror, duplicate, delete. |
+| Nesting | Rectangular (bounding-box) skyline nesting with part spacing, sheet margin and optional 90° rotation. |
+| Operations | **Plasma cut** (kerf compensation: auto outside/inside, outside, inside, on-line, extra allowance), **Mark/etch** (on-line, marker tool), **Center punch** (spots hole centres up to a diameter). Operations run in list order and can be limited to layers and/or parts. Layers named *etch/mark/scribe/engrave* automatically get a marking operation; layers claimed by an operation are skipped by "all layers" operations. |
+| Toolpaths | Arc-preserving kerf offset (true G2/G3 output), cut direction (standard: outer CW / holes CCW, or reversed), lead-in (line/arc, angle/sweep), lead-out, overcut, start point (longest edge / nearest / sharpest corner), automatic lead shrinking in small holes, small-hole speed reduction, inside-out cut order (holes before the part, nested parts handled), nearest-neighbour ordering. |
+| Tools | Tool library / cut chart: kerf, feed, pierce height, pierce delay, cut height, THC flag, amps, pressure, notes. Save as default library for new jobs. |
+| Simulation | Animated playback with torch position, completed cuts highlighted, scrub slider, speed 1×–100×. |
+| Estimates | Pierce count, cut length, rapid length, run time. Warnings for open contours, features too small for the kerf, parts off the sheet. |
+| Posts | **MASSO with MASSO DTHC (default)**, Mach3/Mach4 THC (G31 touch-off), generic RS-274 fixed Z, LinuxCNC QtPlasmaC, GRBL/FluidNC (no Z). Editable JSON templates. |
+| Files | Jobs saved as `.pcc` (JSON). Undo/redo. |
+| CLI | `build/pcc drawing.dxf --qty 10 --post qtplasmac -o out.ngc --png preview.png` |
+
+## Using it
+
+1. **Parts** tab → *Import DXF / SVG…* (⌘I). Check the size; change *Drawing units* if it came in at the wrong scale. Set quantities and press **Nest** (⌘K), or drag parts by hand.
+2. **Tools** tab → enter your cut chart values (the defaults are only examples — use your torch maker's chart).
+3. **Operations** tab → the default *Cut parts* operation cuts everything. Add marking / center-punch operations as needed and restrict them to layers.
+4. **Job** tab → sheet size, material, units, post processor, safe Z, touch-off settings.
+5. Press ▶ to simulate, then **Post G-code** (⌘E).
+
+Canvas: drag empty space or right-drag to pan, scroll wheel / pinch / ⌘-scroll to zoom, double-click or F to fit, space to play/pause.
+
+## MASSO + MASSO DTHC
+
+The default post follows MASSO's *Plasma POST Processor Requirements* (MASSO software V5 or later):
+
+```
+G21 / G17 / G90 / G80 / G94
+T112 M6                                   plasma mode (tool must stay 112)
+G200 F200 P3.8 D400 C1.5 V0 A0 O0 S0      written again whenever the tool changes
+G0 X.. Y..                                rapid to pierce point at safe Z
+M3                                        MASSO touches off, pierces, waits D ms, drops to C
+M667 F600                                 THC on (left out for small holes if enabled)
+G1/G2/G3 ...                              no Z words while cutting
+M666                                      THC off
+M5
+G0 Z15
+```
+
+Where the G200 values come from:
+
+| G200 | Source in PlasmaCutCam |
+|---|---|
+| F touch-off feed | Job → MASSO plasma → Touch-off feed |
+| P pierce height, C cut height | the tool |
+| D pierce delay | the tool's pierce delay, converted to milliseconds |
+| V arc voltage | the tool's arc voltage (0 = MASSO auto voltage) |
+| O probe input | Job → MASSO plasma → Probe input (O0 touch switch, O1 ohmic) |
+| S stop after pierce | S1 when the sheet thickness is at least Job → *Pause after pierce from* (0 = never) |
+| A anti-dive | always A0 (MASSO lists it as not yet implemented) |
+
+`M667 F` uses Job → Torch height control → THC Z feed. Marking and punch tools run without THC.
+Set the torch touch offset and the DTHC voltage divider in MASSO itself. MASSO V4 plasma software
+is not supported by this post.
+
+## Customising post processors
+
+*Job → Customise post…* writes a copy of the selected post to
+`~/Library/Application Support/PlasmaCutCam/Posts/<id>-custom.json` and shows it in Finder.
+Edit it, then press *Reload posts*. Any `*.json` post in that folder is loaded at startup.
+
+Each template is a list of lines. A line starting with `#` becomes a comment; lines that expand
+to nothing are dropped. Sections: `header`, `footer`, `toolChange`, `rapid`, `linear`, `arcCW`,
+`arcCCW`, `cutStart`, `cutEnd`, `markStart`, `markEnd`, `punch`, `smallHoleStart`, `smallHoleEnd`.
+Options: `useArcs`, `lineNumbers`, `decimalsMM`, `decimalsInch`, `commentStart`, `commentEnd`, `fileExtension`.
+
+Variables (lengths/feeds already converted to the job units):
+
+| Variable | Meaning |
+|---|---|
+| `{x} {y}` | target position; `{i} {j}` arc centre offset (incremental) |
+| `{F}` | ` F<feed>` only when the feed changes, `{feed}` always the feed |
+| `{units}` | `G21` or `G20` |
+| `{safeZ} {pierceHeight} {cutHeight} {plungeFeed}` | heights / plunge feed |
+| `{pierceDelay}` seconds, `{pierceDelayMs}` milliseconds | |
+| `{probeDepth} {probeFeed} {switchOffset}` | touch-off |
+| `{toolNumber} {toolName} {kerf} {amps}` | tool info |
+| `{smallHolePct}` | feed percentage used for small holes |
+| `{program} {date} {material} {thickness} {cutCount} {cutLength} {time} {returnHome} {blend}` | job info |
+
+**Always dry-run new G-code** (torch off, or air only) before cutting. Check the dwell (`G4 P`)
+units and touch-off sequence for your controller.
+
+## Not (yet) included compared with SheetCAM
+
+True-shape nesting, multiple sheets, text/font tools, Lua scripting posts, tabs/bridges,
+plate alignment, rotary tube cutting, binary DXF, and per-hole lead overrides.
+
+## Project layout
+
+```
+Sources/CAMCore        geometry (offset, chaining), DXF/SVG import, model, toolpaths, nesting, posts, renderer
+Sources/PlasmaCutCam   SwiftUI/AppKit Mac app
+Sources/pcc            command-line front end
+Tests/CAMCoreTests     unit tests
+scripts/               build_app.sh, make_icon.swift, make_samples.py
+Samples/               test drawings
+```
