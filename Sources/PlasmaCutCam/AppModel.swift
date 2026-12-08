@@ -1,0 +1,474 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import CAMCore
+
+enum SidebarTab: String, CaseIterable, Identifiable {
+    case parts = "Parts", operations = "Operations", tools = "Tools", job = "Job"
+    var id: String { rawValue }
+}
+
+/// Simulation timeline built from a toolpath.
+struct SimTimeline {
+    struct Event {
+        enum Kind { case rapid, pierce, cut }
+        var kind: Kind
+        var start: Double
+        var duration: Double
+        var cutIndex: Int
+        var from: Vec2
+        var to: Vec2
+    }
+    var events: [Event] = []
+    var total: Double = 0
+
+    init() {}
+
+    init(toolpath: Toolpath, project: Project) {
+        var t = 0.0
+        var pos = Vec2.zero
+        for (i, c) in toolpath.cuts.enumerated() {
+            let rd = pos.distance(to: c.pierce) / max(project.machine.rapidRate, 1) * 60
+            events.append(Event(kind: .rapid, start: t, duration: rd, cutIndex: i, from: pos, to: c.pierce)); t += rd
+            let pd = (project.tool(c.toolID)?.pierceDelay ?? 0) + project.machine.pierceOverhead
+            events.append(Event(kind: .pierce, start: t, duration: pd, cutIndex: i, from: c.pierce, to: c.pierce)); t += pd
+            if c.kind != .punch {
+                let cd = c.path.length / max(c.feed, 1) * 60
+                events.append(Event(kind: .cut, start: t, duration: cd, cutIndex: i, from: c.pierce, to: c.end)); t += cd
+            }
+            pos = c.end
+        }
+        total = t
+    }
+
+    /// (finished cuts, length done in current cut, torch position, torch on)
+    func state(at t: Double, toolpath: Toolpath) -> (Int, Double, Vec2, Bool) {
+        guard !events.isEmpty else { return (0, 0, .zero, false) }
+        if t >= total { return (toolpath.cuts.count, 0, toolpath.cuts.last?.end ?? .zero, false) }
+        // binary search
+        var lo = 0, hi = events.count - 1
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if events[mid].start <= t { lo = mid } else { hi = mid - 1 }
+        }
+        let e = events[lo]
+        let f = e.duration > 0 ? min(1, max(0, (t - e.start) / e.duration)) : 1
+        switch e.kind {
+        case .rapid: return (e.cutIndex, 0, Vec2.lerp(e.from, e.to, f), false)
+        case .pierce: return (e.cutIndex, 0, e.from, true)
+        case .cut:
+            let cut = toolpath.cuts[e.cutIndex]
+            let len = cut.path.length * f
+            return (e.cutIndex, len, cut.path.point(atDistance: len), true)
+        }
+    }
+}
+
+@Observable
+final class AppModel {
+    var project: Project {
+        didSet { projectChanged(from: oldValue) }
+    }
+    var toolpath = Toolpath()
+    var stats = ToolpathStats()
+    var fileURL: URL?
+    var isDirty = false
+    var selection: Set<UUID> = []
+    var selectedDrawing: UUID?
+    var selectedOperation: UUID?
+    var selectedTool: UUID?
+    var tab: SidebarTab = .parts
+    var showGCode = false
+    var showRapids = true
+    var showLeads = true
+    var showParts = true
+    var fitRequest = 0
+    var cursor: Vec2?
+    var message: String?
+    var posts: [PostProcessor] = PostLibrary.all()
+
+    // simulation
+    var simTime: Double = 0
+    var simPlaying = false
+    var simSpeed: Double = 5
+    var simActive = false
+    private(set) var timeline = SimTimeline()
+    private var simTimer: Timer?
+
+    // undo
+    private var undoStack: [Project] = []
+    private var redoStack: [Project] = []
+    private var lastUndoPush = Date.distantPast
+    private var suppressUndo = false
+    private var generation = 0
+
+    init() {
+        var p = Project()
+        if let lib = ToolLibrary.load(), !lib.isEmpty {
+            p.tools = lib
+            p.operations = CAMCore.Operation.defaults(tools: lib)
+        }
+        project = p
+        regenerate()
+    }
+
+    var canUndo: Bool { !undoStack.isEmpty }
+    var canRedo: Bool { !redoStack.isEmpty }
+
+    private func projectChanged(from old: Project) {
+        isDirty = true
+        if !suppressUndo {
+            let now = Date()
+            if now.timeIntervalSince(lastUndoPush) > 0.6 {
+                undoStack.append(old)
+                if undoStack.count > 100 { undoStack.removeFirst() }
+                redoStack.removeAll()
+            }
+            lastUndoPush = now
+        }
+        regenerate()
+    }
+
+    func undo() {
+        guard let prev = undoStack.popLast() else { return }
+        redoStack.append(project)
+        suppressUndo = true
+        project = prev
+        suppressUndo = false
+        pruneSelection()
+    }
+
+    func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(project)
+        suppressUndo = true
+        project = next
+        suppressUndo = false
+        pruneSelection()
+    }
+
+    /// Forces the next change to become its own undo step.
+    func breakUndoCoalescing() { lastUndoPush = .distantPast }
+
+    private func pruneSelection() {
+        let ids = Set(project.placements.map { $0.id })
+        selection = selection.intersection(ids)
+    }
+
+    // MARK: Toolpath generation (background)
+
+    func regenerate() {
+        generation += 1
+        let gen = generation
+        let snapshot = project
+        Task.detached(priority: .userInitiated) {
+            let tp = ToolpathGenerator.generate(snapshot)
+            let st = tp.stats(snapshot)
+            let tl = SimTimeline(toolpath: tp, project: snapshot)
+            await MainActor.run {
+                guard gen == self.generation else { return }
+                self.toolpath = tp
+                self.stats = st
+                self.timeline = tl
+                if self.simTime > tl.total { self.simTime = tl.total }
+            }
+        }
+    }
+
+    var gcode: String {
+        PostLibrary.post(id: project.machine.postID).generate(project: project, toolpath: toolpath)
+    }
+
+    var currentPost: PostProcessor { posts.first { $0.id == project.machine.postID } ?? PostProcessor.massoDTHC }
+
+    // MARK: Simulation
+
+    func simToggle() {
+        if timeline.total <= 0 { return }
+        simActive = true
+        if simPlaying { simPause(); return }
+        if simTime >= timeline.total { simTime = 0 }
+        simPlaying = true
+        var last = Date()
+        simTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let now = Date()
+            self.simTime = min(self.timeline.total, self.simTime + now.timeIntervalSince(last) * self.simSpeed)
+            last = now
+            if self.simTime >= self.timeline.total { self.simPause() }
+        }
+    }
+
+    func simPause() {
+        simPlaying = false
+        simTimer?.invalidate()
+        simTimer = nil
+    }
+
+    func simStop() {
+        simPause()
+        simActive = false
+        simTime = 0
+    }
+
+    func simState() -> (Int, Double, Vec2, Bool)? {
+        guard simActive else { return nil }
+        return timeline.state(at: simTime, toolpath: toolpath)
+    }
+
+    // MARK: File handling
+
+    func newProject() {
+        guard confirmDiscard() else { return }
+        simStop()
+        var p = Project()
+        if let lib = ToolLibrary.load(), !lib.isEmpty { p.tools = lib; p.operations = CAMCore.Operation.defaults(tools: lib) }
+        suppressUndo = true
+        project = p
+        suppressUndo = false
+        undoStack.removeAll(); redoStack.removeAll()
+        fileURL = nil
+        isDirty = false
+        selection = []
+        fitRequest += 1
+    }
+
+    func openProject() {
+        guard confirmDiscard() else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "pcc") ?? .json, .json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        open(url: url)
+    }
+
+    func open(url: URL) {
+        let ext = url.pathExtension.lowercased()
+        if ext == "dxf" || ext == "svg" { importDrawing(url: url); return }
+        do {
+            let p = try Project.decode(Data(contentsOf: url))
+            simStop()
+            suppressUndo = true
+            project = p
+            suppressUndo = false
+            undoStack.removeAll(); redoStack.removeAll()
+            fileURL = url
+            isDirty = false
+            selection = []
+            fitRequest += 1
+        } catch {
+            alert("Could not open project", error.localizedDescription)
+        }
+    }
+
+    @discardableResult
+    func save(as: Bool = false) -> Bool {
+        var url = fileURL
+        if url == nil || `as` {
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [UTType(filenameExtension: "pcc") ?? .json]
+            panel.nameFieldStringValue = project.name + ".pcc"
+            guard panel.runModal() == .OK, let u = panel.url else { return false }
+            url = u
+        }
+        guard let url else { return false }
+        do {
+            if project.name == "Untitled" || `as` {
+                project.name = url.deletingPathExtension().lastPathComponent
+            }
+            try project.encoded().write(to: url)
+            fileURL = url
+            isDirty = false
+            return true
+        } catch {
+            alert("Could not save", error.localizedDescription)
+            return false
+        }
+    }
+
+    func confirmDiscard() -> Bool {
+        guard isDirty, !(project.drawings.isEmpty) else { return true }
+        let a = NSAlert()
+        a.messageText = "Save changes to \(project.name)?"
+        a.addButton(withTitle: "Save")
+        a.addButton(withTitle: "Don't Save")
+        a.addButton(withTitle: "Cancel")
+        switch a.runModal() {
+        case .alertFirstButtonReturn: return save()
+        case .alertSecondButtonReturn: return true
+        default: return false
+        }
+    }
+
+    func importDrawingPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "dxf") ?? .data, .svg]
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls { importDrawing(url: url) }
+    }
+
+    func importDrawing(url: URL) {
+        do {
+            let res = try Importer.importFile(url)
+            let d = Drawing(name: url.deletingPathExtension().lastPathComponent, contours: res.contours)
+            breakUndoCoalescing()
+            var p = project
+            if p.drawings.isEmpty && p.name == "Untitled" { p.name = d.name }
+            p.add(d)
+            project = p
+            selectedDrawing = d.id
+            if let pl = project.placements.last { selection = [pl.id] }
+            var info = "Imported \(d.name): \(fmtLen(d.bounds.width)) × \(fmtLen(d.bounds.height)) \(project.units.label), \(d.contours.count) contours (\(res.unitsNote))."
+            if !res.warnings.isEmpty { info += " " + res.warnings.joined(separator: " ") }
+            message = info
+            tab = .parts
+            fitRequest += 1
+        } catch {
+            alert("Import failed", error.localizedDescription)
+        }
+    }
+
+    func exportGCode() {
+        guard !toolpath.cuts.isEmpty else {
+            alert("Nothing to export", "There are no toolpaths. Import a drawing and make sure an operation is enabled.")
+            return
+        }
+        let post = currentPost
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = project.name + "." + post.fileExtension
+        panel.allowedContentTypes = [UTType(filenameExtension: post.fileExtension) ?? .plainText, .plainText]
+        panel.allowsOtherFileTypes = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let text = post.generate(project: project, toolpath: toolpath, programName: url.deletingPathExtension().lastPathComponent)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            message = "G-code written to \(url.lastPathComponent) (\(toolpath.cuts.count) cuts, \(post.name))."
+        } catch {
+            alert("Could not write G-code", error.localizedDescription)
+        }
+    }
+
+    // MARK: Editing helpers
+
+    func nest() {
+        let res = Nester.nest(project)
+        breakUndoCoalescing()
+        project.placements = res.placements
+        selection = []
+        message = res.unplaced > 0 ? "\(res.unplaced) part(s) did not fit on the sheet." : "Nested \(res.placements.count) part(s)."
+        fitRequest += 1
+    }
+
+    func movePlacement(_ id: UUID, to pos: Vec2) {
+        guard let i = project.placements.firstIndex(where: { $0.id == id }) else { return }
+        project.placements[i].position = pos
+    }
+
+    func rotateSelection(by deg: Double) {
+        breakUndoCoalescing()
+        for id in selection {
+            guard let i = project.placements.firstIndex(where: { $0.id == id }),
+                  let d = project.drawing(project.placements[i].drawingID) else { continue }
+            let before = project.placements[i].placedBounds(for: d.bounds)
+            var r = (project.placements[i].rotation + deg).truncatingRemainder(dividingBy: 360)
+            if r < 0 { r += 360 }
+            project.placements[i].rotation = r
+            // keep the part centred where it was
+            let after = project.placements[i].placedBounds(for: d.bounds)
+            project.placements[i].position = project.placements[i].position + (before.center - after.center)
+        }
+    }
+
+    func nudgeSelection(_ v: Vec2) {
+        for id in selection {
+            guard let i = project.placements.firstIndex(where: { $0.id == id }) else { continue }
+            project.placements[i].position = project.placements[i].position + v
+        }
+    }
+
+    func deleteSelection() {
+        breakUndoCoalescing()
+        project.placements.removeAll { selection.contains($0.id) }
+        selection = []
+    }
+
+    func duplicateSelection() {
+        breakUndoCoalescing()
+        var newSel: Set<UUID> = []
+        for id in selection {
+            guard let pl = project.placements.first(where: { $0.id == id }), let d = project.drawing(pl.drawingID) else { continue }
+            var copy = Placement(drawingID: pl.drawingID, position: .zero, rotation: pl.rotation, mirrored: pl.mirrored)
+            let bb = pl.placedBounds(for: d.bounds)
+            copy.position = Vec2(bb.maxX + project.nest.spacing, bb.minY)
+            project.placements.append(copy)
+            newSel.insert(copy.id)
+        }
+        selection = newSel
+    }
+
+    func addCopy(of drawingID: UUID) {
+        guard let d = project.drawing(drawingID) else { return }
+        breakUndoCoalescing()
+        let p = Placement(drawingID: drawingID, position: Nester.firstFreeSpot(for: d.bounds, in: project))
+        project.placements.append(p)
+        selection = [p.id]
+    }
+
+    func removeDrawing(_ id: UUID) {
+        breakUndoCoalescing()
+        project.remove(drawingID: id)
+        if selectedDrawing == id { selectedDrawing = nil }
+        pruneSelection()
+    }
+
+    func placementAt(_ p: Vec2) -> UUID? {
+        var best: (UUID, Double)?
+        for pl in project.placements.reversed() {
+            guard let d = project.drawing(pl.drawingID) else { continue }
+            let bb = pl.placedBounds(for: d.bounds)
+            guard bb.expanded(by: 2).contains(p) else { continue }
+            // prefer a hit on the actual outline region
+            let m = pl.transform(for: d.bounds)
+            let inside = d.contours.contains { c in c.polyline.closed && c.polyline.transformed(m).contains(p) }
+            let score = (inside ? 0 : 1e9) + bb.width * bb.height
+            if best == nil || score < best!.1 { best = (pl.id, score) }
+        }
+        return best?.0
+    }
+
+    func fmtLen(_ mm: Double) -> String {
+        let v = mm / project.units.factor
+        return String(format: project.units == .mm ? "%.1f" : "%.3f", v)
+    }
+
+    func alert(_ title: String, _ text: String) {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.runModal()
+    }
+
+    func reloadPosts() { posts = PostLibrary.all() }
+
+}
+
+/// Persistent default tool library.
+enum ToolLibrary {
+    static var url: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return base.appendingPathComponent("PlasmaCutCam/tools.json")
+    }
+
+    static func load() -> [Tool]? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([Tool].self, from: data)
+    }
+
+    static func save(_ tools: [Tool]) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted]
+        try enc.encode(tools).write(to: url)
+    }
+}
