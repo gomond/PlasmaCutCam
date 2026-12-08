@@ -11,7 +11,7 @@ struct PartsPanel: View {
                     Button { model.importDrawingPanel() } label: { Label("Import DXF / SVG…", systemImage: "square.and.arrow.down") }
                     Spacer()
                     Button { model.nest() } label: { Label("Nest", systemImage: "square.grid.3x2") }
-                        .disabled(model.project.drawings.isEmpty)
+                        .disabled(model.project.drawings.isEmpty || model.nestProgress != nil)
                         .help("Lay out all parts (quantity of each) on the sheet")
                 }
                 if model.project.drawings.isEmpty {
@@ -43,7 +43,40 @@ struct PartsPanel: View {
             Section("Nesting") {
                 LengthField(title: "Part spacing", mm: $model.project.nest.spacing, units: model.project.units)
                 LengthField(title: "Sheet margin", mm: $model.project.nest.margin, units: model.project.units)
-                Toggle("Allow 90° rotation", isOn: $model.project.nest.allowRotation)
+                Picker("Method", selection: $model.project.nest.method) {
+                    ForEach(NestMethod.allCases) { Text($0.label).tag($0) }
+                }
+                Picker("Rotation", selection: $model.project.nest.rotationStep) {
+                    Text("None").tag(0.0)
+                    Text("180° steps").tag(180.0)
+                    Text("90° steps").tag(90.0)
+                    Text("45° steps").tag(45.0)
+                    Text("15° steps").tag(15.0)
+                    if ![0.0, 180, 90, 45, 15].contains(model.project.nest.rotationStep) {
+                        Text("\(model.project.nest.rotationStep, specifier: "%g")° steps").tag(model.project.nest.rotationStep)
+                    }
+                }
+                if model.project.nest.method == .trueShape {
+                    Picker("Gravity", selection: $model.project.nest.gravity) {
+                        ForEach(NestGravity.allCases) { Text($0.label).tag($0) }
+                    }
+                    Toggle("Nest parts inside holes", isOn: $model.project.nest.partsInHoles)
+                    Picker("Accuracy", selection: $model.project.nest.resolution) {
+                        Text("Automatic").tag(0.0)
+                        Text("Very fine (0.25 mm grid, slow)").tag(0.25)
+                        Text("Fine (0.5 mm grid)").tag(0.5)
+                        Text("Normal (1 mm grid)").tag(1.0)
+                        Text("Coarse (2 mm grid, fast)").tag(2.0)
+                        if ![0.0, 0.25, 0.5, 1, 2].contains(model.project.nest.resolution) {
+                            Text("\(model.project.nest.resolution, specifier: "%g") mm grid").tag(model.project.nest.resolution)
+                        }
+                    }
+                    Text("Parts are packed by their real outline. Small parts can drop into the holes of larger ones; they are cut before the part around them.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if model.project.nest.rotationStep > 0 && !model.project.nest.allows90 {
+                    Text("Rectangular nesting only uses 90° turns.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)
