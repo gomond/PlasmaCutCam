@@ -15,6 +15,24 @@ public struct Contour: Codable, Hashable, Sendable {
     public init(polyline: Polyline, layer: String) { self.polyline = polyline; self.layer = layer }
 }
 
+/// A lead-in the user moved on one contour of a part. Every copy of the part uses it.
+public struct LeadEdit: Codable, Hashable, Sendable {
+    /// Index into `Drawing.contours`.
+    public var contour: Int
+    /// Where the cut starts, as a fraction (0..<1) of the contour's length along its drawn direction.
+    public var start: Double?
+    /// Pierce point as a fraction of the drawing's width and height; nil = the operation's lead-in.
+    public var pierce: Vec2?
+    /// Cut as a hole (true: kerf and lead-in inside) or as an outline (false: outside); nil = automatic.
+    public var hole: Bool?
+
+    public init(contour: Int, start: Double? = nil, pierce: Vec2? = nil, hole: Bool? = nil) {
+        self.contour = contour; self.start = start; self.pierce = pierce; self.hole = hole
+    }
+
+    var isEmpty: Bool { start == nil && pierce == nil && hole == nil }
+}
+
 /// An imported drawing (a "part").
 public struct Drawing: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
@@ -27,6 +45,31 @@ public struct Drawing: Codable, Identifiable, Hashable, Sendable {
     /// Scaled geometry translated so its bounding box starts at (0,0).
     public private(set) var contours: [Contour]
     public private(set) var bounds: Rect
+    /// Lead-ins the user moved (start and/or pierce point per contour).
+    public var leadEdits: [LeadEdit] = []
+
+    enum CodingKeys: String, CodingKey { case id, name, original, scale, quantity, contours, bounds, leadEdits }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Part"
+        original = try c.decode([Contour].self, forKey: .original)
+        scale = try c.decodeIfPresent(Double.self, forKey: .scale) ?? 1
+        quantity = try c.decodeIfPresent(Int.self, forKey: .quantity) ?? 1
+        leadEdits = try c.decodeIfPresent([LeadEdit].self, forKey: .leadEdits) ?? []
+        // Jobs saved before duplicate lines were removed on import can hold an outline that never closed.
+        if let fixed = Chainer.repairOpen(original, tolerance: 0.05) {
+            original = fixed.contours
+            leadEdits = leadEdits.compactMap { e in
+                guard let i = fixed.indexMap[e.contour] else { return nil }
+                var e = e; e.contour = i; return e
+            }
+        }
+        contours = []
+        bounds = .empty
+        rebuild()
+    }
 
     public init(name: String, contours: [Contour], scale: Double = 1, quantity: Int = 1) {
         self.id = UUID()
@@ -64,6 +107,62 @@ public struct Drawing: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var openContourCount: Int { contours.filter { !$0.polyline.closed }.count }
+
+    // MARK: Lead edits (all points in drawing coordinates)
+
+    public func leadEdit(_ contour: Int) -> LeadEdit? { leadEdits.first { $0.contour == contour } }
+
+    /// The moved start point of a contour, if any.
+    public func editedStart(_ contour: Int) -> Vec2? {
+        guard let f = leadEdit(contour)?.start, contours.indices.contains(contour) else { return nil }
+        let pl = contours[contour].polyline
+        return pl.point(atDistance: f * pl.length)
+    }
+
+    /// The moved pierce point of a contour, if any.
+    public func editedPierce(_ contour: Int) -> Vec2? {
+        guard let p = leadEdit(contour)?.pierce else { return nil }
+        return Vec2(p.x * bounds.width, p.y * bounds.height)
+    }
+
+    /// Starts the cut of `contour` at the point on it nearest to `p`, with the operation's normal
+    /// lead-in (a pierce point placed with `setLeadPierce` is dropped).
+    public mutating func setLeadStart(_ contour: Int, near p: Vec2) {
+        guard contours.indices.contains(contour) else { return }
+        let pl = contours[contour].polyline
+        let len = pl.length
+        guard len > 0 else { return }
+        let loc = pl.closestLocation(to: p)
+        var f = pl.distance(alongTo: loc.index, t: loc.t) / len
+        if f >= 1 { f -= 1 }
+        updateLead(contour) { $0.start = Swift.max(0, f); $0.pierce = nil }
+    }
+
+    /// Pierces `contour` at `p` (a straight lead-in to the start point); nil restores the normal lead-in.
+    public mutating func setLeadPierce(_ contour: Int, at p: Vec2?) {
+        guard contours.indices.contains(contour) else { return }
+        let w = bounds.width, h = bounds.height
+        updateLead(contour) { $0.pierce = p.map { Vec2(w > 0 ? $0.x / w : 0, h > 0 ? $0.y / h : 0) } }
+    }
+
+    /// Cuts `contour` as a hole (lead-in inside it), as an outline (lead-in outside), or nil = automatic.
+    /// A moved pierce point is dropped, since it would now be on the wrong side.
+    public mutating func setCutAsHole(_ contour: Int, _ hole: Bool?) {
+        guard contours.indices.contains(contour) else { return }
+        updateLead(contour) { $0.hole = hole; $0.pierce = nil }
+    }
+
+    /// Restores the operation's own lead-in on one contour, or on all of them.
+    public mutating func resetLeads(_ contour: Int? = nil) {
+        if let contour { leadEdits.removeAll { $0.contour == contour } } else { leadEdits.removeAll() }
+    }
+
+    private mutating func updateLead(_ contour: Int, _ change: (inout LeadEdit) -> Void) {
+        var e = leadEdit(contour) ?? LeadEdit(contour: contour)
+        change(&e)
+        leadEdits.removeAll { $0.contour == contour }
+        if !e.isEmpty { leadEdits.append(e) }
+    }
 }
 
 /// One copy of a drawing placed on the sheet.

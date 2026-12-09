@@ -126,6 +126,14 @@ public struct Affine: Codable, Hashable, Sendable {
 
     public var determinant: Double { a * d - b * c }
 
+    /// The inverse transform (identity if the transform is degenerate).
+    public var inverted: Affine {
+        let det = determinant
+        guard abs(det) > 1e-300 else { return .identity }
+        let ia = d / det, ib = -b / det, ic = -c / det, id = a / det
+        return Affine(a: ia, b: ib, c: ic, d: id, tx: -(ia * tx + ic * ty), ty: -(ib * tx + id * ty))
+    }
+
     /// True when the transform maps circles to circles (rotation, uniform scale, mirror, translation).
     public var isSimilarity: Bool {
         let s1 = hypot(a, b), s2 = hypot(c, d)

@@ -34,6 +34,9 @@ struct ContentView: View {
                         if let f = model.nestProgress {
                             NestProgressView(fraction: f) { model.cancelNest() }
                                 .padding(.top, 12)
+                        } else if model.editLeads {
+                            LeadEditBanner { model.editLeads = false }
+                                .padding(.top, 12)
                         }
                     }
                     .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -73,6 +76,9 @@ struct ContentView: View {
                 .disabled(model.project.drawings.isEmpty || model.nestProgress != nil)
             Button { model.fitRequest += 1 } label: { Label("Fit", systemImage: "arrow.up.left.and.arrow.down.right") }
                 .help("Zoom to fit (F, or double-click)")
+            Toggle(isOn: $model.editLeads) { Label("Edit Leads", systemImage: "scope") }
+                .help("Move lead-ins and pierce points (L)")
+                .disabled(model.project.placements.isEmpty)
             Toggle(isOn: $model.showRapids) { Label("Rapids", systemImage: "arrow.triangle.swap") }
                 .help("Show rapid moves")
             Toggle(isOn: $model.showLeads) { Label("Leads", systemImage: "arrow.turn.down.right") }
@@ -178,6 +184,27 @@ struct NestProgressView: View {
                 ProgressView(value: fraction).frame(width: 180)
             }
             Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .shadow(radius: 4, y: 2)
+    }
+}
+
+struct LeadEditBanner: View {
+    let done: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "scope").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Editing lead-ins").font(.callout.weight(.medium))
+                Text("Click a contour to start its cut there · drag a pierce point to slide it along its contour · \u{2325}-drag to place it anywhere · right-click for hole/outline side and reset. Applies to every copy of the part.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: 420, alignment: .leading)
+            Button("Done", action: done)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
