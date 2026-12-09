@@ -73,6 +73,11 @@ final class AppModel {
     var stats = ToolpathStats()
     var fileURL: URL?
     var isDirty = false
+    /// File ▸ Open Recent, newest first.
+    private let recents = RecentFiles.standard()
+    private(set) var recentFiles: [URL] = RecentFiles.standard().load()
+    var recentJobs: [URL] { recentFiles.filter(RecentFiles.isJob) }
+    var recentDrawings: [URL] { recentFiles.filter { !RecentFiles.isJob($0) } }
     var selection: Set<UUID> = []
     var selectedDrawing: UUID?
     var selectedOperation: UUID?
@@ -263,6 +268,7 @@ final class AppModel {
             fileURL = url
             isDirty = false
             selection = []
+            recentFiles = recents.add(url)
             // Zoom to the job's parts rather than the whole sheet (an empty job shows the sheet).
             var r = Rect.empty
             for pl in p.placements { if let d = p.drawing(pl.drawingID) { r = r.union(pl.placedBounds(for: d.bounds)) } }
@@ -291,6 +297,7 @@ final class AppModel {
             try project.encoded().write(to: url)
             fileURL = url
             isDirty = false
+            recentFiles = recents.add(url)
             return true
         } catch {
             alert("Could not save", error.localizedDescription)
@@ -340,9 +347,30 @@ final class AppModel {
             for pl in project.placements where pl.drawingID == d.id { r = r.union(pl.placedBounds(for: d.bounds)) }
             if !r.isEmpty { pendingFitRect = pendingFitRect.map { $0.union(r) } ?? r }
             fitRequest += 1
+            recentFiles = recents.add(url)
         } catch {
             alert("Import failed", error.localizedDescription)
         }
+    }
+
+    /// Opens a file the user picked outside the Open panel (Open Recent, Finder, Dock): a job replaces
+    /// the current one after offering to save it; a drawing is imported into the current job.
+    func openAsked(url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            recentFiles = recents.remove(url)
+            alert("\u{201C}\(url.lastPathComponent)\u{201D} can\u{2019}t be found", "It may have been moved, renamed or deleted. It has been removed from Open Recent.")
+            return
+        }
+        if RecentFiles.isJob(url) {
+            guard url.standardizedFileURL != fileURL?.standardizedFileURL || isDirty else { return }   // already open
+            guard confirmDiscard() else { return }
+        }
+        open(url: url)
+    }
+
+    func clearRecentFiles() {
+        recents.clear()
+        recentFiles = []
     }
 
     func exportGCode() {
@@ -352,10 +380,20 @@ final class AppModel {
         }
         let post = currentPost
         let panel = NSSavePanel()
+        // No content types: macOS doesn't know .nc/.tap/.ngc, and with an unknown type the panel added
+        // the extension a second time ("Job.nc.nc"). The extension is handled by outputURL(for:) instead.
+        panel.allowedContentTypes = []
         panel.nameFieldStringValue = project.name + "." + post.fileExtension
-        panel.allowedContentTypes = [UTType(filenameExtension: post.fileExtension) ?? .plainText, .plainText]
-        panel.allowsOtherFileTypes = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let picked = panel.url else { return }
+        let url = post.outputURL(for: picked)
+        if url != picked && FileManager.default.fileExists(atPath: url.path) {
+            // the panel only asked about the name it showed
+            let a = NSAlert()
+            a.messageText = "\u{201C}\(url.lastPathComponent)\u{201D} already exists. Do you want to replace it?"
+            a.addButton(withTitle: "Replace")
+            a.addButton(withTitle: "Cancel")
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
         do {
             let text = post.generate(project: project, toolpath: toolpath, programName: url.deletingPathExtension().lastPathComponent)
             try text.write(to: url, atomically: true, encoding: .utf8)

@@ -155,4 +155,18 @@ final class CAMTests: XCTestCase {
         XCTAssertEqual(q.drawings[0].contours.count, 2)
         XCTAssertEqual(q.placements[0].position, p.placements[0].position)
     }
+
+    func testGCodeFileNameGetsOneExtension() {
+        let post = PostProcessor.massoDTHC
+        func name(_ n: String) -> String { post.outputURL(for: URL(fileURLWithPath: "/tmp/" + n)).lastPathComponent }
+        XCTAssertEqual(post.fileExtension, "nc")
+        XCTAssertEqual(name("Job.nc"), "Job.nc")
+        XCTAssertEqual(name("Job.nc.nc"), "Job.nc")
+        XCTAssertEqual(name("Job.NC.nc"), "Job.NC")
+        XCTAssertEqual(name("Job"), "Job.nc")
+        XCTAssertEqual(name("Bearing Housing - Sketch1.nc.nc"), "Bearing Housing - Sketch1.nc")
+        XCTAssertEqual(name("Job.tap"), "Job.tap", "an extension the user typed is kept")
+        XCTAssertEqual(name("Rev 1.2"), "Rev 1.2", "a dotted name counts as having an extension")
+    }
 }
+
