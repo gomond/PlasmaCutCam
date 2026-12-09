@@ -65,6 +65,7 @@ struct PlasmaCutCamApp: App {
                 Button("Zoom to Fit") { model.fitRequest += 1 }.keyboardShortcut("0")
                 Toggle("Show Rapids", isOn: $model.showRapids)
                 Toggle("Show Lead-ins", isOn: $model.showLeads)
+                Toggle("Edit Lead-ins", isOn: $model.editLeads).keyboardShortcut("l")
                 Toggle("Show G-code", isOn: $model.showGCode).keyboardShortcut("g", modifiers: [.command, .option])
                 Divider()
                 Button(model.simPlaying ? "Pause Simulation" : "Play Simulation") { model.simToggle() }
@@ -88,6 +89,30 @@ enum DebugSnapshot {
             }
             if env["PCC_SIM"] != nil { model.simActive = true; model.simTime = model.timeline.total * 0.45 }
             if env["PCC_GCODE"] != nil { model.showGCode = true }
+            // PCC_LEADDEMO=1: lead-in editing mode, the first outer lead-in slid to the top edge and the
+            // first hole given a free pierce point (same calls the canvas mouse handlers make).
+            if env["PCC_LEADDEMO"] != nil {
+                model.editLeads = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    if let c = model.toolpath.cuts.first(where: { !$0.isHole && $0.kind == .cut }),
+                       let hit = model.pierceHit(c.pierce, tolerance: 0.5),
+                       let pl = model.project.placements.first(where: { $0.id == hit.target.placementID }),
+                       let d = model.project.drawing(pl.drawingID) {
+                        let bb = pl.placedBounds(for: d.bounds)
+                        model.moveLeadStart(hit.target, to: Vec2(bb.center.x + bb.width * 0.3, bb.maxY + 3))
+                    }
+                    if let h = model.toolpath.cuts.first(where: { $0.isHole && $0.leadInSegments > 0 }),
+                       let hit = model.pierceHit(h.pierce, tolerance: 0.5) {
+                        model.pinLeadStart(hit.target, at: h.contourStart)
+                        model.moveLeadPierce(hit.target, to: h.contourStart + (h.pierce - h.contourStart) * 2.5)
+                    }
+                }
+            }
+            // PCC_DRAGTEST=1: drags pierce points with synthetic mouse events sent through the window
+            // (normal mode: slide the first hole's lead-in; ⌥-drag the outline's pierce point).
+            if env["PCC_DRAGTEST"] != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { DragTest.run(model) }
+            }
             var tabs = SidebarTab.allCases
             if let t = env["PCC_TABS"] { tabs = t.split(separator: ",").compactMap { SidebarTab(rawValue: String($0)) } }
             func shot(_ i: Int) {
@@ -123,8 +148,85 @@ enum DebugSnapshot {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { waitForNest(t + 1) }
                 }
                 waitForNest(0)
+            } else if env["PCC_DRAGTEST"] != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { shot(0) }
             } else {
                 shot(0)
+            }
+        }
+    }
+}
+
+/// Synthetic mouse drags for DebugSnapshot (PCC_DRAGTEST).
+enum DragTest {
+    static func canvas(in v: NSView) -> CanvasNSView? {
+        if let c = v as? CanvasNSView { return c }
+        for s in v.subviews { if let c = canvas(in: s) { return c } }
+        return nil
+    }
+
+    static func run(_ model: AppModel) {
+        guard let win = NSApp.windows.first(where: { $0.isVisible }), let root = win.contentView,
+              let cv = canvas(in: root) else { FileHandle.standardError.write("dragtest: no canvas\n".data(using: .utf8)!); return }
+        func wp(_ mm: Vec2) -> NSPoint {
+            cv.convert(NSPoint(x: mm.x * cv.scale + cv.offset.x, y: mm.y * cv.scale + cv.offset.y), to: nil)
+        }
+        func send(_ type: NSEvent.EventType, _ mm: Vec2, _ flags: NSEvent.ModifierFlags = []) {
+            if let e = NSEvent.mouseEvent(with: type, location: wp(mm), modifierFlags: flags,
+                                          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.windowNumber,
+                                          context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
+                win.sendEvent(e)
+            }
+        }
+        func log(_ s: String) { FileHandle.standardError.write("dragtest: \(s)\n".data(using: .utf8)!) }
+        func fmt(_ v: Vec2) -> String { String(format: "(%.1f, %.1f)", v.x, v.y) }
+        func body(_ c: CutPath) -> Polyline {
+            let segs = c.path.segments
+            return Polyline(segments: Array(segs[c.leadInSegments..<(segs.count - c.leadOutSegments)]), closed: false)
+        }
+        // 1. slide the first hole's lead-in 120° around the hole (no modifier, Edit Leads off)
+        if let h = model.toolpath.cuts.first(where: { $0.isHole && $0.leadInSegments > 0 }) {
+            let c = body(h).bounds.center, r = h.contourStart - c
+            log("hole pierce before \(fmt(h.pierce)) start \(fmt(h.contourStart))")
+            send(.leftMouseDown, h.pierce)
+            for k in 1...12 {
+                let a = Double(k) / 12 * 2 * Double.pi / 3
+                send(.leftMouseDragged, c + Vec2(r.x * cos(a) - r.y * sin(a), r.x * sin(a) + r.y * cos(a)))
+            }
+            send(.leftMouseUp, c + Vec2(r.x * cos(2 * Double.pi / 3) - r.y * sin(2 * Double.pi / 3),
+                                        r.x * sin(2 * Double.pi / 3) + r.y * cos(2 * Double.pi / 3)))
+        }
+        // 2. ⌥-drag the outline's pierce point 15 mm further out
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if let o = model.toolpath.cuts.first(where: { !$0.isHole && $0.kind == .cut && $0.leadInSegments > 0 }) {
+                log("outline pierce before \(fmt(o.pierce)) start \(fmt(o.contourStart))")
+                let dir = (o.pierce - o.contourStart).normalized
+                let to = o.pierce + dir * 15
+                send(.leftMouseDown, o.pierce, .option)
+                for k in 1...6 { send(.leftMouseDragged, o.pierce + (to - o.pierce) * (Double(k) / 6), .option) }
+                send(.leftMouseUp, to, .option)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                for c in model.toolpath.cuts where c.leadInSegments > 0 {
+                    log("after: \(c.isHole ? "hole" : "outline") pierce \(fmt(c.pierce)) start \(fmt(c.contourStart)) edited \(c.leadEdited) problem \(c.leadProblem)")
+                }
+                log("placement \(fmt(model.project.placements[0].position)) edits \(model.project.drawings[0].leadEdits.count) undo \(model.canUndo)")
+                // 3. Edit Leads mode: click the top of the outline to start its cut there
+                model.editLeads = true
+                let pl = model.project.placements[0]
+                if let d = model.project.drawing(pl.drawingID) {
+                    let bb = pl.placedBounds(for: d.bounds)
+                    let top = Vec2(bb.center.x + 30, bb.maxY)
+                    let onOutline = model.toolpath.cuts.first { !$0.isHole }.map { body($0).closestLocation(to: top).point } ?? top
+                    log("edit mode: clicking outline at \(fmt(onOutline))")
+                    send(.leftMouseDown, onOutline)
+                    send(.leftMouseUp, onOutline)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        for c in model.toolpath.cuts where !c.isHole && c.leadInSegments > 0 {
+                            log("after click: outline start \(fmt(c.contourStart)) pierce \(fmt(c.pierce))")
+                        }
+                    }
+                }
             }
         }
     }

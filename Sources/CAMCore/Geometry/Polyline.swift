@@ -116,6 +116,14 @@ public struct Polyline: Codable, Hashable, Sendable {
         return best
     }
 
+    /// Arc length from the start of the polyline to a location (segment index, parameter).
+    public func distance(alongTo index: Int, t: Double) -> Double {
+        guard segmentCount > 0 else { return 0 }
+        var d = 0.0
+        for i in 0..<Swift.min(index, segmentCount) { d += segment(i).length }
+        return d + segment(Swift.min(index, segmentCount - 1)).length * clamp01(t)
+    }
+
     /// Point and tangent at arc-length distance from start.
     public func location(atDistance dist: Double) -> (index: Int, t: Double) {
         var remaining = dist

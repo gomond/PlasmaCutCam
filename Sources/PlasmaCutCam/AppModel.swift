@@ -83,6 +83,8 @@ final class AppModel {
     var showLeads = true
     var showParts = true
     var fitRequest = 0
+    /// Canvas mode for moving lead-ins and pierce points.
+    var editLeads = false
     /// Area (mm) the next fit should show instead of the whole sheet; the canvas clears it when it fits.
     var pendingFitRect: Rect?
     var cursor: Vec2?
@@ -462,6 +464,90 @@ final class AppModel {
         project.remove(drawingID: id)
         if selectedDrawing == id { selectedDrawing = nil }
         pruneSelection()
+    }
+
+    // MARK: Lead-in editing
+
+    /// One contour of one placed part.
+    struct LeadTarget: Equatable {
+        let placementID: UUID
+        let drawingID: UUID
+        let contour: Int
+    }
+
+    /// The closed-contour cut whose pierce point is within `tolerance` mm of `p`.
+    func pierceHit(_ p: Vec2, tolerance: Double) -> (target: LeadTarget, cut: CutPath)? {
+        var best: (LeadTarget, CutPath, Double)?
+        for c in toolpath.cuts where c.kind != .punch && c.contour >= 0 {
+            let dist = c.pierce.distance(to: p)
+            guard dist <= tolerance, dist < (best?.2 ?? .infinity),
+                  let pl = project.placements.first(where: { $0.id == c.placementID }),
+                  let d = project.drawing(pl.drawingID), d.contours.indices.contains(c.contour),
+                  d.contours[c.contour].polyline.closed else { continue }
+            best = (LeadTarget(placementID: pl.id, drawingID: d.id, contour: c.contour), c, dist)
+        }
+        return best.map { ($0.0, $0.1) }
+    }
+
+    /// The closed contour of a placed part within `tolerance` mm of `p`.
+    func contourHit(_ p: Vec2, tolerance: Double) -> LeadTarget? {
+        var best: (LeadTarget, Double)?
+        for pl in project.placements {
+            guard let d = project.drawing(pl.drawingID),
+                  pl.placedBounds(for: d.bounds).expanded(by: tolerance).contains(p) else { continue }
+            let q = pl.transform(for: d.bounds).inverted.apply(p)
+            for (i, c) in d.contours.enumerated() where c.polyline.closed {
+                let dist = c.polyline.distance(to: q)
+                if dist <= tolerance && dist < (best?.1 ?? .infinity) {
+                    best = (LeadTarget(placementID: pl.id, drawingID: d.id, contour: i), dist)
+                }
+            }
+        }
+        return best?.0
+    }
+
+    private func withLeadTarget(_ t: LeadTarget, _ change: (inout Drawing, (Vec2) -> Vec2) -> Void) {
+        guard let pl = project.placements.first(where: { $0.id == t.placementID }),
+              let di = project.drawings.firstIndex(where: { $0.id == t.drawingID }) else { return }
+        let toDrawing = pl.transform(for: project.drawings[di].bounds).inverted
+        var d = project.drawings[di]
+        change(&d) { toDrawing.apply($0) }
+        if d != project.drawings[di] { project.drawings[di] = d }
+    }
+
+    /// Starts the cut of the target contour at the point on it nearest to `p` (sheet mm), with the
+    /// operation's normal lead-in.
+    func moveLeadStart(_ t: LeadTarget, to p: Vec2) {
+        withLeadTarget(t) { d, local in d.setLeadStart(t.contour, near: local(p)) }
+    }
+
+    /// Pierces the target contour at `p` (sheet mm) with a straight lead-in.
+    func moveLeadPierce(_ t: LeadTarget, to p: Vec2) {
+        withLeadTarget(t) { d, local in d.setLeadPierce(t.contour, at: local(p)) }
+    }
+
+    /// Fixes the start point where it currently is (before the pierce point is moved freely).
+    func pinLeadStart(_ t: LeadTarget, at p: Vec2) {
+        withLeadTarget(t) { d, local in
+            if d.leadEdit(t.contour)?.start == nil { d.setLeadStart(t.contour, near: local(p)) }
+        }
+    }
+
+    /// Cuts the target contour as a hole (lead-in inside), an outline (lead-in outside), or nil = automatic.
+    func setCutAsHole(_ t: LeadTarget, _ hole: Bool?) {
+        breakUndoCoalescing()
+        withLeadTarget(t) { d, _ in d.setCutAsHole(t.contour, hole) }
+    }
+
+    /// The generated cut for a target contour (first one if the contour is cut by several operations).
+    func cut(for t: LeadTarget) -> CutPath? {
+        toolpath.cuts.first { $0.placementID == t.placementID && $0.contour == t.contour && $0.kind != .punch }
+    }
+
+    /// Restores the operation's lead-in on one contour, or on every contour of the part.
+    func resetLeads(_ t: LeadTarget, wholePart: Bool) {
+        breakUndoCoalescing()
+        withLeadTarget(t) { d, _ in d.resetLeads(wholePart ? nil : t.contour) }
     }
 
     func placementAt(_ p: Vec2) -> UUID? {

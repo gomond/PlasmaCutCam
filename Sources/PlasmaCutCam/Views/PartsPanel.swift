@@ -101,6 +101,18 @@ struct PartsPanel: View {
         LabeledContent("Layers") {
             Text(dr.layers.joined(separator: ", ")).lineLimit(2).multilineTextAlignment(.trailing)
         }
+        if !dr.leadEdits.isEmpty {
+            LabeledContent("Lead-in edits") {
+                HStack {
+                    Text("\(dr.leadEdits.count)")
+                    Button("Reset") {
+                        model.breakUndoCoalescing()
+                        d.wrappedValue.resetLeads()
+                    }
+                    .help("Put every lead-in on this part back where the operation places it")
+                }
+            }
+        }
         Picker("Drawing units", selection: Binding(
             get: { ScaleChoice.from(dr.scale) },
             set: { c in

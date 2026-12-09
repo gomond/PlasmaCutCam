@@ -45,12 +45,20 @@ public enum Importer {
         for layer in order {
             let list = byLayer[layer]!
             var open: [Polyline] = []
+            var closed: [Polyline] = []
             for pl in list {
                 guard pl.segmentCount > 0 else { continue }
-                if pl.closed { out.append(Contour(polyline: pl.cleaned(), layer: layer)) } else { open.append(pl) }
+                if pl.closed {
+                    let c = pl.cleaned()
+                    // the same closed shape twice (e.g. two identical CIRCLEs) would be cut twice
+                    if !closed.contains(where: { Chainer.sameClosed($0, c, tolerance: tolerance) }) { closed.append(c) }
+                } else {
+                    open.append(pl)
+                }
             }
-            for pl in Chainer.chain(open, tolerance: tolerance) {
-                out.append(Contour(polyline: pl.cleaned(), layer: layer))
+            for pl in closed { out.append(Contour(polyline: pl, layer: layer)) }
+            for pl in Chainer.chainCleaned(open, closed: closed, tolerance: tolerance) {
+                out.append(Contour(polyline: pl, layer: layer))
             }
         }
         return out.filter { $0.polyline.segmentCount > 0 }

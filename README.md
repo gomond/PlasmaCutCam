@@ -51,7 +51,7 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 | Parts | Multiple parts per job, quantities, copies, drag to move (⌥ snaps to 1 mm), arrow-key nudge, rotate (R / ⇧R or any angle), mirror, duplicate, delete. |
 | Nesting | **True-shape nesting**: parts interlock by their real outline, small parts drop into the holes of bigger ones (and are cut before the part around them), rotation in 180°/90°/45°/15° steps, pack-left or pack-down gravity, part spacing, sheet margin, runs in the background with progress and Cancel. Rectangular (bounding-box) nesting is still available. |
 | Operations | **Plasma cut** (kerf compensation: auto outside/inside, outside, inside, on-line, extra allowance), **Mark/etch** (on-line, marker tool), **Center punch** (spots hole centres up to a diameter). Operations run in list order and can be limited to layers and/or parts. Layers named *etch/mark/scribe/engrave* automatically get a marking operation; layers claimed by an operation are skipped by "all layers" operations. |
-| Toolpaths | Arc-preserving kerf offset (true G2/G3 output), cut direction (standard: outer CW / holes CCW, or reversed), lead-in (line/arc, angle/sweep), lead-out, overcut, start point (longest edge / nearest / sharpest corner), automatic lead shrinking in small holes, small-hole speed reduction, inside-out cut order (holes before the part, nested parts handled), nearest-neighbour ordering. |
+| Toolpaths | Arc-preserving kerf offset (true G2/G3 output), cut direction (standard: outer CW / holes CCW, or reversed), lead-in (line/arc, angle/sweep), lead-out, overcut, start point (longest edge / nearest / sharpest corner), **movable lead-ins and pierce points** per contour, automatic lead shrinking in small holes, small-hole speed reduction, inside-out cut order (holes before the part, nested parts handled), nearest-neighbour ordering. |
 | Tools | Tool library / cut chart: kerf, feed, pierce height, pierce delay, cut height, THC flag, amps, pressure, notes. Save as default library for new jobs. |
 | Simulation | Animated playback with torch position, completed cuts highlighted, scrub slider, speed 1×–100×. |
 | Estimates | Pierce count, cut length, rapid length, run time. Warnings for open contours, features too small for the kerf, parts off the sheet. |
@@ -68,6 +68,32 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 5. Press ▶ to simulate, then **Post G-code** (⌘E).
 
 Canvas: drag empty space or right-drag to pan, scroll wheel / pinch / ⌘-scroll to zoom, double-click or F to fit, space to play/pause.
+
+### Moving lead-ins and pierce points
+
+- **Drag a pierce point** (red dot) to slide the lead-in around its contour. This works at any time.
+- **⌥-drag a pierce point** to put it anywhere, for example in a scrap area. The lead-in becomes a
+  straight line from there to the contour.
+- **Right-click a pierce point** to choose which side the contour is cut from:
+  - *Cut as Hole — Lead-in Inside*: the kerf and lead-in go inside the contour.
+  - *Cut as Outline — Lead-in Outside*: they go outside.
+  - *Choose Side Automatically*: undoes either choice.
+
+  The same menu resets that lead-in, or every lead-in on the part.
+- **Edit Leads** mode (toolbar, L or ⌘L) also lets you click anywhere on a contour to start its cut
+  there. Parts can't be dragged while it is on. Press Esc or *Done* to leave it.
+
+Moved lead-ins have a ring around the pierce point. The edits belong to the part, so every copy
+uses them, and they stay in place when parts are nested or rotated. A plain drag or click puts the
+operation's normal lead-in at the new spot; only ⌥-drag keeps a free pierce point. You get a warning
+when a free pierce point is on the part side of the cut (red ring), when its lead-in crosses the
+part, or when a pierce point is off the sheet. *Lead-in edits → Reset* in the Parts tab clears a
+part's edits.
+
+Holes are found automatically: a closed contour inside another closed contour is a hole and is cut
+from the inside, so its lead-in is in the scrap. On import, lines or arcs drawn twice and repeated
+identical shapes are removed, so outlines close properly. Jobs saved by earlier versions are
+repaired when opened.
 
 ## MASSO + MASSO DTHC
 
@@ -145,7 +171,7 @@ as its bounding box.
 ## Not (yet) included compared with SheetCAM
 
 Multiple sheets, nesting around existing sheet offcuts, text/font tools, Lua scripting posts, tabs/bridges,
-plate alignment, rotary tube cutting, binary DXF, and per-hole lead overrides.
+plate alignment, rotary tube cutting, binary DXF, and per-contour lead settings (length, type).
 
 ## Project layout
 

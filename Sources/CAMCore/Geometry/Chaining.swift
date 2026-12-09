@@ -95,4 +95,75 @@ public enum Chainer {
         }
         return (depth, parent)
     }
+
+    /// Drops segments that repeat an earlier segment (in either direction) or an edge in `existing`.
+    /// CAD exports often contain the same line twice; left in, the chainer can follow the copy back
+    /// instead of closing the loop.
+    public static func removingDuplicates(_ segs: [Segment], existing: [Segment] = [], tolerance: Double) -> [Segment] {
+        let cell = Swift.max(tolerance * 4, 1e-6)
+        struct Key: Hashable { let x: Int; let y: Int }
+        func key(_ p: Vec2) -> Key { Key(x: Int((p.x / cell).rounded(.down)), y: Int((p.y / cell).rounded(.down))) }
+        var grid: [Key: [Segment]] = [:]
+        func same(_ a: Segment, _ b: Segment) -> Bool {
+            guard a.point(at: 0.5).distance(to: b.point(at: 0.5)) <= tolerance else { return false }
+            return (a.p0.distance(to: b.p0) <= tolerance && a.p1.distance(to: b.p1) <= tolerance) ||
+                   (a.p0.distance(to: b.p1) <= tolerance && a.p1.distance(to: b.p0) <= tolerance)
+        }
+        func seen(_ s: Segment) -> Bool {
+            let k = key(s.point(at: 0.5))
+            for dx in -1...1 {
+                for dy in -1...1 where grid[Key(x: k.x + dx, y: k.y + dy)]?.contains(where: { same(s, $0) }) == true {
+                    return true
+                }
+            }
+            return false
+        }
+        func add(_ s: Segment) { grid[key(s.point(at: 0.5)), default: []].append(s) }
+        existing.forEach(add)
+        var out: [Segment] = []
+        for s in segs where s.chordLength > 1e-9 && !seen(s) {
+            out.append(s)
+            add(s)
+        }
+        return out
+    }
+
+    /// Joins open pieces into contours after removing duplicated segments.
+    /// `closed` are the closed contours on the same layer (pieces lying on them are duplicates too).
+    public static func chainCleaned(_ open: [Polyline], closed: [Polyline] = [], tolerance: Double) -> [Polyline] {
+        let segs = removingDuplicates(open.flatMap { $0.segments }, existing: closed.flatMap { $0.segments },
+                                      tolerance: tolerance)
+        return chain(segs.map { Polyline(segments: [$0], closed: false) }, tolerance: tolerance).map { $0.cleaned() }
+    }
+
+    /// True when two closed contours are the same shape in the same place.
+    public static func sameClosed(_ a: Polyline, _ b: Polyline, tolerance: Double) -> Bool {
+        let ba = a.bounds, bb = b.bounds
+        guard abs(ba.minX - bb.minX) <= tolerance, abs(ba.minY - bb.minY) <= tolerance,
+              abs(ba.maxX - bb.maxX) <= tolerance, abs(ba.maxY - bb.maxY) <= tolerance,
+              abs(a.length - b.length) <= tolerance else { return false }
+        return abs(abs(a.signedArea) - abs(b.signedArea)) <= tolerance * Swift.max(a.length, 1)
+    }
+
+    /// Re-joins the open contours of a drawing (per layer) with duplicates removed. Returns nil when
+    /// that closes nothing. `indexMap` maps old contour indices of closed contours to new ones.
+    public static func repairOpen(_ contours: [Contour], tolerance: Double) -> (contours: [Contour], indexMap: [Int: Int])? {
+        let open = contours.filter { !$0.polyline.closed }
+        guard !open.isEmpty else { return nil }
+        var out: [Contour] = []
+        var map: [Int: Int] = [:]
+        for (i, c) in contours.enumerated() where c.polyline.closed { map[i] = out.count; out.append(c) }
+        var layers: [String] = []
+        for c in open where !layers.contains(c.layer) { layers.append(c.layer) }
+        var rebuilt: [Contour] = []
+        for layer in layers {
+            let closedHere = out.filter { $0.layer == layer }.map { $0.polyline }
+            let pieces = open.filter { $0.layer == layer }.map { $0.polyline }
+            for pl in chainCleaned(pieces, closed: closedHere, tolerance: tolerance) where pl.segmentCount > 0 {
+                rebuilt.append(Contour(polyline: pl, layer: layer))
+            }
+        }
+        guard rebuilt.contains(where: { $0.polyline.closed }) else { return nil }
+        return (out + rebuilt, map)
+    }
 }

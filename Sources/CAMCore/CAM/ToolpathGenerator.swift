@@ -15,7 +15,15 @@ public struct CutPath: Sendable {
     public var feed: Double
     public var isHole: Bool
     public var smallHole: Bool
+    /// Index of the drawing contour this cut follows (-1 if none).
+    public var contour: Int = -1
+    /// The user moved this cut's start point or pierce point.
+    public var leadEdited = false
+    /// A moved pierce point sits on the part side, or its lead-in crosses the part.
+    public var leadProblem = false
     public var pierce: Vec2 { path.startPoint }
+    /// Where the lead-in meets the contour.
+    public var contourStart: Vec2 { leadInSegments > 0 ? path.segment(leadInSegments - 1).p1 : path.startPoint }
     public var end: Vec2 { path.endPoint }
 }
 
@@ -64,6 +72,9 @@ public enum ToolpathGenerator {
         var depth: Int
         var holeSize: Double      // smallest bbox dimension of the original contour
         var center: Vec2          // for punch operations
+        var contour = -1          // index into Drawing.contours
+        var startHint: Vec2?      // user-moved start point
+        var pierceHint: Vec2?     // user-moved pierce point
     }
 
     public static func generate(_ project: Project) -> Toolpath {
@@ -133,6 +144,8 @@ public enum ToolpathGenerator {
                     t.path = l.path.transformed(m)
                     if flips && t.path.closed { t.path = t.path.reversed() }   // keep the cut direction rule
                     t.center = m.apply(l.center)
+                    t.startHint = l.startHint.map(m.apply)
+                    t.pierceHint = l.pierceHint.map(m.apply)
                     return t
                 }
                 // deepest first, nearest neighbour within the same depth
@@ -146,6 +159,14 @@ public enum ToolpathGenerator {
                     }
                     let it = items.remove(at: bi)
                     if let cut = makeCut(it, op: op, tool: tool, placement: placement, from: position) {
+                        if cut.leadProblem {
+                            tp.warnings.append("\(drawing.name): a moved pierce point is on the part side of the cut, or its lead-in crosses the part.")
+                        }
+                        let pz = cut.pierce
+                        if pz.x < -1e-6 || pz.y < -1e-6 || pz.x > project.sheet.width + 1e-6 || pz.y > project.sheet.height + 1e-6 {
+                            let w = "\(drawing.name): a pierce point is off the sheet – the torch would pierce thin air."
+                            if !tp.warnings.contains(w) { tp.warnings.append(w) }
+                        }
                         tp.cuts.append(cut)
                         position = cut.end
                     }
@@ -206,9 +227,23 @@ public enum ToolpathGenerator {
         for (i, c) in drawing.contours.enumerated() {
             if !op.layers.isEmpty && !op.layers.contains(c.layer) { continue }
             if excluded.contains(c.layer) { continue }
+            let firstNew = loops.count
+            defer {
+                let start = drawing.editedStart(i), pierce = drawing.editedPierce(i)
+                for k in firstNew..<loops.count {
+                    loops[k].contour = i
+                    loops[k].startHint = start
+                    loops[k].pierceHint = pierce
+                }
+            }
             let pl = c.polyline
-            let depth = classes.depth[i]
-            let isHole = depth >= 0 && depth % 2 == 1
+            var depth = classes.depth[i]
+            var isHole = depth >= 0 && depth % 2 == 1
+            if c.polyline.closed, let forced = drawing.leadEdit(i)?.hole, forced != isHole {
+                // user override: a forced hole is cut before the outline around it
+                isHole = forced
+                depth = Swift.max(depth, 0) + 1
+            }
             let bb = pl.bounds
             let size = Swift.min(bb.width, bb.height)
 
@@ -266,9 +301,11 @@ public enum ToolpathGenerator {
     static func makeCut(_ loop: Loop, op: Operation, tool: Tool, placement: Placement, from position: Vec2) -> CutPath? {
         let kind: CutKind = op.kind == .punch ? .punch : (op.kind == .mark ? .mark : .cut)
         if kind == .punch {
-            return CutPath(operationID: op.id, toolID: tool.id, placementID: placement.id, kind: .punch,
-                           path: Polyline(points: [loop.center], closed: false), leadInSegments: 0, leadOutSegments: 0,
-                           feed: tool.feed, isHole: true, smallHole: false)
+            var cut = CutPath(operationID: op.id, toolID: tool.id, placementID: placement.id, kind: .punch,
+                              path: Polyline(points: [loop.center], closed: false), leadInSegments: 0, leadOutSegments: 0,
+                              feed: tool.feed, isHole: true, smallHole: false)
+            cut.contour = loop.contour
+            return cut
         }
 
         var path = loop.path
@@ -277,8 +314,10 @@ public enum ToolpathGenerator {
         if !path.closed {
             // open contour: start from the end nearer the torch
             if path.endPoint.distance(to: position) < path.startPoint.distance(to: position) { path = path.reversed() }
-            return CutPath(operationID: op.id, toolID: tool.id, placementID: placement.id, kind: kind, path: path,
-                           leadInSegments: 0, leadOutSegments: 0, feed: tool.feed, isHole: false, smallHole: false)
+            var cut = CutPath(operationID: op.id, toolID: tool.id, placementID: placement.id, kind: kind, path: path,
+                              leadInSegments: 0, leadOutSegments: 0, feed: tool.feed, isHole: false, smallHole: false)
+            cut.contour = loop.contour
+            return cut
         }
 
         // Direction. path is CCW here. Standard: outer CW, holes CCW.
@@ -290,6 +329,10 @@ public enum ToolpathGenerator {
         let segs = path.segments
         var startIdx = 0
         var startT = 0.0
+        if let hint = loop.startHint {
+            let loc = path.closestLocation(to: hint)
+            startIdx = loc.index; startT = loc.t
+        } else {
         switch op.startPoint {
         case .longestEdge:
             var best = -1.0
@@ -311,6 +354,7 @@ public enum ToolpathGenerator {
                 let turn = 1 - prev.tangent(at: 1).dot(segs[i].tangent(at: 0))
                 if turn > sharpest + 1e-9 { sharpest = turn; startIdx = i; startT = 0 }
             }
+        }
         }
         path = path.restarted(at: startIdx, t: startT)
 
@@ -334,7 +378,18 @@ public enum ToolpathGenerator {
 
         var segments: [Segment] = []
         var leadInCount = 0
-        if op.kind == .plasmaCut {
+        var leadProblem = false
+        if op.kind == .plasmaCut, let pz = loop.pierceHint {
+            // User-placed pierce: straight lead-in to the start point.
+            if pz.distance(to: P) > 0.05 {
+                let lead = Segment(pz, P, 0)
+                segments.append(lead); leadInCount = 1
+                if (pz - P).dot(N) < -1e-9 { leadProblem = true }
+                for s in path.segments where !leadProblem {
+                    if Segment.intersections(lead, s).contains(where: { $0.0 < 1 - 1e-6 }) { leadProblem = true }
+                }
+            }
+        } else if op.kind == .plasmaCut {
             let len = capped(op.leadIn.length)
             if len > 0.05 {
                 switch op.leadIn.type {
@@ -399,9 +454,13 @@ public enum ToolpathGenerator {
         var feed = tool.feed
         if small && op.kind == .plasmaCut { feed *= Swift.max(5, Swift.min(100, op.smallHoleFeedPercent)) / 100 }
 
-        return CutPath(operationID: op.id, toolID: tool.id, placementID: placement.id, kind: kind,
-                       path: Polyline(segments: segments, closed: false),
-                       leadInSegments: leadInCount, leadOutSegments: leadOutCount,
-                       feed: feed, isHole: loop.isHole, smallHole: small && op.kind == .plasmaCut)
+        var cut = CutPath(operationID: op.id, toolID: tool.id, placementID: placement.id, kind: kind,
+                          path: Polyline(segments: segments, closed: false),
+                          leadInSegments: leadInCount, leadOutSegments: leadOutCount,
+                          feed: feed, isHole: loop.isHole, smallHole: small && op.kind == .plasmaCut)
+        cut.contour = loop.contour
+        cut.leadEdited = loop.startHint != nil || loop.pierceHint != nil
+        cut.leadProblem = leadProblem
+        return cut
     }
 }

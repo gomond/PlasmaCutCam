@@ -11,6 +11,8 @@ public struct SceneRenderer {
         public var showLeads = true
         public var dark = true
         public var selected: Set<UUID> = []
+        /// Lead-in editing: leads always shown, bigger pierce points.
+        public var editLeads = false
         /// Simulation: number of fully finished cuts, length done in the current cut, torch position.
         public var simCutIndex: Int? = nil
         public var simCutDone: Double = 0
@@ -125,7 +127,7 @@ public struct SceneRenderer {
             let mainColor = cut.kind == .mark ? pal.mark : (cut.isHole ? pal.hole : pal.cut)
             for (i, s) in segs.enumerated() {
                 let isLead = i < cut.leadInSegments || i >= segs.count - cut.leadOutSegments
-                if isLead && !options.showLeads { continue }
+                if isLead && !(options.showLeads || options.editLeads) { continue }
                 ctx.setStrokeColor(isLead ? pal.lead : mainColor)
                 ctx.setLineWidth(isLead ? 1.0 : 1.3)
                 addSegment(ctx, s, move: true)
@@ -133,8 +135,15 @@ public struct SceneRenderer {
             }
             // pierce point
             let pp = view.apply(cut.pierce)
+            let pr: Double = options.editLeads ? 4 : 2.5
             ctx.setFillColor(pal.pierce)
-            ctx.fillEllipse(in: CGRect(x: pp.x - 2.5, y: pp.y - 2.5, width: 5, height: 5))
+            ctx.fillEllipse(in: CGRect(x: pp.x - pr, y: pp.y - pr, width: 2 * pr, height: 2 * pr))
+            if cut.leadEdited {
+                // moved by the user: ring (red when the moved lead-in is on the part side or crosses it)
+                ctx.setStrokeColor(cut.leadProblem ? pal.pierce : pal.lead)
+                ctx.setLineWidth(cut.leadProblem ? 2 : 1.2)
+                ctx.strokeEllipse(in: CGRect(x: pp.x - pr - 3, y: pp.y - pr - 3, width: 2 * pr + 6, height: 2 * pr + 6))
+            }
 
             // direction arrow at middle of main contour
             if options.showDirection, segs.count > cut.leadInSegments {
