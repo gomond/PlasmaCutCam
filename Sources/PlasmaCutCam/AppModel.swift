@@ -83,6 +83,8 @@ final class AppModel {
     var showLeads = true
     var showParts = true
     var fitRequest = 0
+    /// Area (mm) the next fit should show instead of the whole sheet; the canvas clears it when it fits.
+    var pendingFitRect: Rect?
     var cursor: Vec2?
     var message: String?
     var posts: [PostProcessor] = PostLibrary.all()
@@ -327,6 +329,10 @@ final class AppModel {
             if !res.warnings.isEmpty { info += " " + res.warnings.joined(separator: " ") }
             message = info
             tab = .parts
+            // Zoom to what was just imported (several files imported together: all of them).
+            var r = Rect.empty
+            for pl in project.placements where pl.drawingID == d.id { r = r.union(pl.placedBounds(for: d.bounds)) }
+            if !r.isEmpty { pendingFitRect = pendingFitRect.map { $0.union(r) } ?? r }
             fitRequest += 1
         } catch {
             alert("Import failed", error.localizedDescription)

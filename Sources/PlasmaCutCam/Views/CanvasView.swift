@@ -79,11 +79,19 @@ final class CanvasNSView: NSView {
         if !didInitialFit && bounds.width > 10 { didInitialFit = true; fitAll() }
     }
 
+    /// Fits the sheet and all parts, or just the area the model asked for (e.g. a newly imported drawing).
     func fitAll() {
         guard let model else { return }
         let p = model.project
-        var r = Rect(minX: 0, minY: 0, maxX: p.sheet.width, maxY: p.sheet.height)
-        for pl in p.placements { if let d = p.drawing(pl.drawingID) { r = r.union(pl.placedBounds(for: d.bounds)) } }
+        var r: Rect
+        if let target = model.pendingFitRect, bounds.width > 10 {
+            model.pendingFitRect = nil
+            // leave room around the part for lead-ins and pierce points
+            r = target.expanded(by: Swift.max(5, 0.05 * Swift.max(target.width, target.height)))
+        } else {
+            r = Rect(minX: 0, minY: 0, maxX: p.sheet.width, maxY: p.sheet.height)
+            for pl in p.placements { if let d = p.drawing(pl.drawingID) { r = r.union(pl.placedBounds(for: d.bounds)) } }
+        }
         let a = SceneRenderer.fit(r, in: bounds.size, margin: 30)
         scale = a.a
         offset = Vec2(a.tx, a.ty)
