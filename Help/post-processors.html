@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post processors</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Post processors</h1>
+<p class="lead">A post processor writes the G-code for a particular controller. Choose one in the <span class="ui">Job</span> tab.</p>
+
+<h2>Included posts</h2>
+<table class="wrap">
+  <tr><th>Post</th><th>Use it for</th></tr>
+  <tr><td>MASSO with MASSO DTHC (G200, V5+)</td><td>The default. See <a href="masso-and-gcode.html">MASSO and G-code</a>.</td></tr>
+  <tr><td>Mach3 / Mach4 plasma (THC, G31 touch-off)</td><td>Floating-head touch-off with <code>G31</code> before each pierce, THC on and off.</td></tr>
+  <tr><td>Generic RS-274 (fixed Z heights, no probing)</td><td>Controllers without touch-off: fixed pierce and cut heights.</td></tr>
+  <tr><td>LinuxCNC QtPlasmaC</td><td>LinuxCNC with QtPlasmaC, which does the touch-off and heights itself.</td></tr>
+  <tr><td>GRBL / FluidNC (torch on/off, no Z)</td><td>Tables with no Z axis: torch on, pierce delay, cut, torch off.</td></tr>
+</table>
+
+<h2>Customising a post</h2>
+<ol class="steps">
+  <li>In the <span class="ui">Job</span> tab, choose the post closest to what you need and press <span class="ui">Customise post…</span>.
+    A copy is saved as <code>~/Library/Application Support/PlasmaCutCam/Posts/&lt;id&gt;-custom.json</code> and shown in the Finder.</li>
+  <li>Edit the file in a text editor.</li>
+  <li>Press <span class="ui">Reload posts</span>. Any <code>.json</code> post in that folder is also loaded when PlasmaCutCam starts.</li>
+</ol>
+
+<h3>How a post file is laid out</h3>
+<p>Each section is a list of lines. A line starting with <code>#</code> becomes a comment; lines that come out empty are left out.</p>
+<ul>
+  <li>Sections: <code>header</code>, <code>footer</code>, <code>toolChange</code>, <code>rapid</code>, <code>linear</code>,
+    <code>arcCW</code>, <code>arcCCW</code>, <code>cutStart</code>, <code>cutEnd</code>, <code>markStart</code>, <code>markEnd</code>,
+    <code>punch</code>, <code>smallHoleStart</code>, <code>smallHoleEnd</code>.</li>
+  <li>Options: <code>useArcs</code>, <code>lineNumbers</code>, <code>decimalsMM</code>, <code>decimalsInch</code>,
+    <code>commentStart</code>, <code>commentEnd</code>, <code>fileExtension</code>.</li>
+</ul>
+
+<h3>Variables</h3>
+<p>Lengths and feeds are already converted to the job's units.</p>
+<table class="wrap">
+  <tr><th>Variable</th><th>Meaning</th></tr>
+  <tr><td><code>{x} {y}</code></td><td>Target position. <code>{i} {j}</code> is the arc centre offset (incremental).</td></tr>
+  <tr><td><code>{F}</code></td><td><code> F&lt;feed&gt;</code> only when the feed changes. <code>{feed}</code> is always the feed.</td></tr>
+  <tr><td><code>{thcOn} {thcOff}</code></td><td><code>M667 F&lt;THC Z feed&gt;</code> and <code>M666</code> when the tool uses THC (no
+    <code>{thcOn}</code> in small holes with THC off in small holes); empty otherwise. <code>{thcFeed}</code> is the THC Z feed.</td></tr>
+  <tr><td><code>{arcVoltage} {ohmic} {stopAfterPierce}</code></td><td>The tool's arc voltage; 1 for ohmic probing, else 0;
+    1 when the sheet is thick enough to pause after pierce, else 0.</td></tr>
+  <tr><td><code>{units}</code></td><td><code>G21</code> or <code>G20</code></td></tr>
+  <tr><td><code>{safeZ} {pierceHeight} {cutHeight} {plungeFeed}</code></td><td>Heights and plunge feed</td></tr>
+  <tr><td><code>{pierceDelay}</code>, <code>{pierceDelayMs}</code></td><td>Pierce delay in seconds, in milliseconds</td></tr>
+  <tr><td><code>{probeDepth} {probeFeed} {switchOffset}</code></td><td>Touch-off settings</td></tr>
+  <tr><td><code>{toolNumber} {toolName} {kerf} {amps}</code></td><td>Tool information</td></tr>
+  <tr><td><code>{smallHolePct}</code></td><td>Feed percentage used for small holes</td></tr>
+  <tr><td><code>{program} {date} {material} {thickness} {cutCount} {cutLength} {time}</code></td><td>Job information</td></tr>
+  <tr><td><code>{returnHome} {blend}</code></td><td><code>G0 X0 Y0</code> when <span class="ui">Return to X0 Y0 at end</span> is on; a 0.1 mm blending tolerance (for example for <code>G64 P{blend}</code>)</td></tr>
+</table>
+
+<div class="warn"><p>Always dry-run G-code from a new or changed post. Check the dwell (<code>G4 P</code>) units and the
+touch-off sequence for your controller.</p></div>
+
+<div class="next"><a href="masso-and-gcode.html">‹ MASSO and G-code</a><a href="keyboard-shortcuts.html">Next: Keyboard shortcuts ›</a></div>
+</main>
+</body>
+</html>

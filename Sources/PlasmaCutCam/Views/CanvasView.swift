@@ -134,7 +134,16 @@ final class CanvasNSView: NSView {
             beginPierceDrag(hit.target, from: hit.cut, event: e)
             return
         }
-        if e.clickCount == 2 { fitAll(); return }
+        if e.clickCount == 2 {
+            // double-click a part to edit its drawing; empty space fits the view
+            if let id = model.placementAt(toMM(p)), let pl = model.project.placements.first(where: { $0.id == id }) {
+                drag = .none
+                model.beginEditing(pl.drawingID)
+            } else {
+                fitAll()
+            }
+            return
+        }
         let mm = toMM(p)
         if let id = model.placementAt(mm) {
             if e.modifierFlags.contains(.shift) {

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The drawing editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>The drawing editor</h1>
+<p class="lead">Clean up and change a part's drawing without going back to your CAD program.</p>
+
+<figure>
+  <img src="images/drawing-editor.png" alt="The drawing editor with its tools in the sidebar">
+  <figcaption>The drawing editor: tools and clean-up in the sidebar, the part on its own at its true size.</figcaption>
+</figure>
+
+<h2>Opening and closing the editor</h2>
+<ul>
+  <li>Double-click a part on the sheet, or</li>
+  <li>press <span class="ui">Edit Drawing…</span> in the <span class="ui">Parts</span> tab, the <span class="ui">Edit Drawing</span>
+    toolbar button, or choose <span class="ui">Part ▸ Edit Drawing</span> (<kbd>⇧⌘E</kbd>).</li>
+</ul>
+<p>The part opens on its own at its true size. Press <span class="ui">Done</span> (or <kbd>⇧⌘E</kbd> again) to go back to the sheet.</p>
+<ul>
+  <li>Every change shows straight away on every copy of the part on the sheet.</li>
+  <li><kbd>⌘Z</kbd> undoes each change; <kbd>⇧⌘Z</kbd> redoes it.</li>
+  <li>Parts stay where they are on the sheet even when the drawing grows or shrinks.</li>
+  <li>Lead-ins you moved stay on contours you didn't change.</li>
+</ul>
+
+<h2>Tools</h2>
+<table class="wrap">
+  <tr><th>Tool</th><th>Key</th><th>How to use it</th></tr>
+  <tr><td>Select</td><td><kbd>V</kbd></td><td>Click a line or arc. <kbd>⇧</kbd>-click adds to the selection. Double-click
+    selects the whole contour. Drag a window: <strong>left to right</strong> selects what is fully inside it,
+    <strong>right to left</strong> also selects what it touches.</td></tr>
+  <tr><td>Line</td><td><kbd>L</kbd></td><td>Click point after point; each line is saved as you go. <kbd>Return</kbd>, <kbd>Esc</kbd>,
+    a right-click or a double-click ends the chain.</td></tr>
+  <tr><td>Rectangle</td><td><kbd>R</kbd></td><td>Click two opposite corners.</td></tr>
+  <tr><td>Circle</td><td><kbd>C</kbd></td><td>Click the centre, then a point on the circle (or type the radius).</td></tr>
+  <tr><td>Arc</td><td><kbd>A</kbd></td><td>Click the start, a point the arc passes through, then the end.</td></tr>
+  <tr><td>Trim</td><td><kbd>T</kbd></td><td>Click the piece of a line or arc to cut away, back to the nearest crossing lines.
+    A line nothing crosses is removed whole.</td></tr>
+</table>
+
+<h2>Working with the selection</h2>
+<table>
+  <tr><th>To</th><th>Do this</th></tr>
+  <tr><td>Move</td><td>Drag the selection. It snaps, so you can drop a corner exactly on another point.</td></tr>
+  <tr><td>Copy</td><td><kbd>⌥</kbd>-drag the selection.</td></tr>
+  <tr><td>Nudge</td><td>Arrow keys move 1 mm; with <kbd>⇧</kbd>, 10 mm.</td></tr>
+  <tr><td>Delete</td><td><kbd>⌫</kbd></td></tr>
+  <tr><td>Select everything</td><td><kbd>⌘A</kbd></td></tr>
+  <tr><td>Clear the selection</td><td><kbd>Esc</kbd>. With nothing selected, <kbd>Esc</kbd> goes back to the Select tool.</td></tr>
+  <tr><td>Zoom to the drawing</td><td><kbd>F</kbd> or <kbd>⌘0</kbd></td></tr>
+</table>
+<p>With something selected, the <span class="ui">Selection</span> section in the sidebar also lets you:</p>
+<ul>
+  <li>change the <span class="ui">Layer</span> of the selected lines;</li>
+  <li><span class="ui">Move</span> or <span class="ui">Copy</span> them by an exact <span class="ui">Move X</span> and <span class="ui">Move Y</span> distance;</li>
+  <li><span class="ui">Rotate</span> them by an angle about the selection's centre (positive is counter-clockwise);</li>
+  <li><span class="ui">Scale</span> them by a factor;</li>
+  <li><span class="ui">Mirror</span> them <span class="ui">Left–right</span> or <span class="ui">Up–down</span>;</li>
+  <li><span class="ui">Select Whole Contours</span> that the selected lines belong to.</li>
+</ul>
+
+<h2>Snapping and exact values</h2>
+<ul>
+  <li>While drawing or moving, the pointer snaps to <strong>end points</strong> (□), <strong>mid points</strong> (△),
+    <strong>centres</strong> (○), <strong>intersections</strong> (×) and the <strong>grid</strong>. Turn each on or off under
+    <span class="ui">Snap to</span>, and set the <span class="ui">Grid spacing</span>.</li>
+  <li>Hold <kbd>⇧</kbd> to keep a line level, upright or at 45°.</li>
+  <li>While drawing, type a value and press <kbd>Return</kbd>:
+    <table>
+      <tr><th>Type</th><th>Gives</th></tr>
+      <tr><td><code>50,20</code></td><td>the point X 50, Y 20</td></tr>
+      <tr><td><code>@30,0</code></td><td>a point 30 to the right of the last point</td></tr>
+      <tr><td><code>25</code></td><td>a point 25 away, in the direction of the pointer (for a circle: the radius)</td></tr>
+    </table>
+    Values are in the job's units. <kbd>Esc</kbd> clears what you typed.</li>
+  <li>The status line under the drawing shows the pointer position, the snap and what you've typed.</li>
+</ul>
+
+<h2>Cleaning up a drawing</h2>
+<p>Ends that don't meet anything are shown as <strong>red dots</strong>, and the sidebar counts them. An outline
+with a red dot isn't closed, so it would be cut on the line with no kerf offset.</p>
+<h3>Join</h3>
+<p>Set <span class="ui">Join gaps up to</span> and press <span class="ui">Join</span>. Join:</p>
+<ul>
+  <li>bridges two loose ends that almost meet with a short line;</li>
+  <li>connects a line that stops on a circle, arc or line partway along it (or just short of it) by splitting that
+    circle, arc or line where the line meets it. Manufacturers' drawings often have lines like this.</li>
+</ul>
+<p>With lines selected the button becomes <span class="ui">Join Selected</span> and only joins those lines.
+Join only joins lines on the same layer. A note under the button says what it did, or why nothing could be
+joined and how far away the nearest gap is.</p>
+<div class="tip"><p>Centre lines, construction lines and text aren't outlines, so they always have loose ends.
+Join can't fix them: select them and press <kbd>⌫</kbd> if they shouldn't be cut.</p></div>
+<h3>Delete pieces</h3>
+<p>Set <span class="ui">Delete pieces under</span> and press <span class="ui">Delete</span> to remove stray bits
+(whole contours or chains) smaller than that size.</p>
+
+<h3>Example: a bearing flange from a manufacturer's drawing</h3>
+<ol>
+  <li>Open the part in the editor and press <span class="ui">Join</span>. Lines that stop on circles are connected,
+    and those circles are split where the lines meet them.</li>
+  <li>Drag a window around the text and details you don't want, and press <kbd>⌫</kbd>. Select the centre lines and delete them too.</li>
+  <li>Click each unwanted piece of an outline (it's now a separate piece) and delete it, until only the outline and
+    the bolt holes are left with no red dots.</li>
+  <li>Press <span class="ui">Done</span>.</li>
+</ol>
+
+<h2>Layers for new lines</h2>
+<p><span class="ui">New lines go on layer</span> picks the layer that drawn lines, rectangles, circles and arcs go on.
+Type a name and press <span class="ui">Use</span> to start a new layer, for example <code>etch</code> for lines
+to be marked rather than cut.</p>
+
+<div class="next"><a href="parts-and-nesting.html">‹ Parts and nesting</a><a href="lead-ins.html">Next: Lead-ins and pierce points ›</a></div>
+</main>
+</body>
+</html>

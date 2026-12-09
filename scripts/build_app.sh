@@ -18,6 +18,9 @@ cp "$BIN/PlasmaCutCam" "$APP/Contents/MacOS/PlasmaCutCam"
 cp "$BIN/pcc" "$APP/Contents/MacOS/pcc"      # command-line tool travels inside the app
 cp "$BIN/pcc" "$ROOT/build/pcc"
 
+echo "==> Help pages"
+ditto "$ROOT/Help" "$APP/Contents/Resources/Help"   # shown by Help > PlasmaCutCam Help
+
 echo "==> Icon"
 swift scripts/make_icon.swift "$WORK/icon.png"
 ICONSET="$WORK/AppIcon.iconset"

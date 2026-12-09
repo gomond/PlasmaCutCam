@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PlasmaCutCam Help</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>PlasmaCutCam Help</h1>
+<p class="lead">PlasmaCutCam turns DXF and SVG drawings into G-code for a CNC plasma table. It is set up
+first for a <strong>MASSO</strong> controller with the <strong>MASSO DTHC</strong> torch height control.</p>
+
+<figure>
+  <img src="images/main-window.png" alt="The PlasmaCutCam window with parts nested on a sheet">
+  <figcaption>The sidebar on the left holds the settings; the sheet on the right shows the parts, lead-ins and cut order.</figcaption>
+</figure>
+
+<h2>The basic workflow</h2>
+<ol class="steps">
+  <li><strong>Import</strong> your drawings and check their size (<a href="importing.html">Importing drawings</a>).</li>
+  <li><strong>Clean up</strong> a drawing if it needs it, without leaving the app (<a href="drawing-editor.html">The drawing editor</a>).</li>
+  <li><strong>Set quantities and nest</strong> the parts on the sheet (<a href="parts-and-nesting.html">Parts and nesting</a>).</li>
+  <li><strong>Enter your cut chart</strong> for the torch (<a href="tools.html">Tools</a>).</li>
+  <li><strong>Check the operations</strong>: what is cut, marked or punched, and how (<a href="operations.html">Operations</a>).</li>
+  <li><strong>Set the job</strong>: sheet, material thickness, post processor (<a href="job-settings.html">Job settings</a>).</li>
+  <li><strong>Simulate</strong>, then <strong>post the G-code</strong> and run it on the machine (<a href="simulation.html">Checking the job</a>, <a href="masso-and-gcode.html">MASSO and G-code</a>).</li>
+</ol>
+
+<h2>Topics</h2>
+<ul class="topics">
+  <li><a href="getting-started.html"><b>Getting started</b><span>The window, a first job from start to finish, saving.</span></a></li>
+  <li><a href="importing.html"><b>Importing drawings</b><span>DXF and SVG, units and scale, layers.</span></a></li>
+  <li><a href="parts-and-nesting.html"><b>Parts and nesting</b><span>Quantities, moving parts, true-shape nesting.</span></a></li>
+  <li><a href="drawing-editor.html"><b>The drawing editor</b><span>Clean up and change drawings: select, draw, trim, join.</span></a></li>
+  <li><a href="lead-ins.html"><b>Lead-ins and pierce points</b><span>Move lead-ins, cut holes from the waste side.</span></a></li>
+  <li><a href="tools.html"><b>Tools (cut chart)</b><span>Kerf, feed, pierce and cut heights.</span></a></li>
+  <li><a href="operations.html"><b>Operations</b><span>Cutting, marking and centre punching.</span></a></li>
+  <li><a href="job-settings.html"><b>Job settings</b><span>Sheet, machine, torch height control.</span></a></li>
+  <li><a href="simulation.html"><b>Checking the job</b><span>Simulation, estimates, warnings, the G-code view.</span></a></li>
+  <li><a href="masso-and-gcode.html"><b>MASSO and G-code</b><span>Posting G-code and what the MASSO DTHC post writes.</span></a></li>
+  <li><a href="post-processors.html"><b>Post processors</b><span>Other controllers, and customising a post.</span></a></li>
+  <li><a href="keyboard-shortcuts.html"><b>Keyboard shortcuts</b><span>Every shortcut, in one place.</span></a></li>
+  <li><a href="troubleshooting.html"><b>Troubleshooting</b><span>What the warnings mean and how to fix common problems.</span></a></li>
+</ul>
+
+<div class="warn">
+  <p><strong>Always dry-run new G-code</strong> (torch off, or air only) before cutting, and use your
+  torch maker's cut chart for amps, speeds, heights and pierce delays. The values that come with
+  PlasmaCutCam are only examples.</p>
+</div>
+</main>
+</body>
+</html>

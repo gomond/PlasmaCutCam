@@ -90,6 +90,28 @@ final class AppModel {
     var fitRequest = 0
     /// Canvas mode for moving lead-ins and pierce points.
     var editLeads = false
+
+    // drawing editor (see SketchEditing.swift)
+    /// The drawing open in the editor (nil = the sheet is shown).
+    var editingDrawingID: UUID?
+    var sketch = Sketch()
+    var sketchSelection: Set<Int> = []
+    var sketchTool: SketchTool = .select
+    /// Layer that new lines, circles etc. go on.
+    var sketchLayer = "0"
+    var snapOptions = Sketch.SnapOptions()
+    /// Coordinates or a length being typed while drawing.
+    var sketchInput = ""
+    var sketchCursor: Vec2?
+    var sketchSnapKind: Sketch.SnapKind = .none
+    /// Bumped when the drawing's origin moved; the editor canvas shifts its view by `sketchLastShift`.
+    var sketchShiftEvent = 0
+    var sketchLastShift = Vec2.zero
+    var sketchFitRequest = 0
+    /// Points clicked so far for the shape being drawn (for the hint text).
+    var sketchPointCount = 0
+    /// What the last Join / Delete pieces did, shown under those buttons.
+    var sketchCleanupNote: String?
     /// Area (mm) the next fit should show instead of the whole sheet; the canvas clears it when it fits.
     var pendingFitRect: Rect?
     var cursor: Vec2?
@@ -145,19 +167,23 @@ final class AppModel {
     func undo() {
         guard let prev = undoStack.popLast() else { return }
         redoStack.append(project)
+        let before = project
         suppressUndo = true
         project = prev
         suppressUndo = false
         pruneSelection()
+        sketchAfterUndo(from: before)
     }
 
     func redo() {
         guard let next = redoStack.popLast() else { return }
         undoStack.append(project)
+        let before = project
         suppressUndo = true
         project = next
         suppressUndo = false
         pruneSelection()
+        sketchAfterUndo(from: before)
     }
 
     /// Forces the next change to become its own undo step.
@@ -243,6 +269,7 @@ final class AppModel {
         fileURL = nil
         isDirty = false
         selection = []
+        editingDrawingID = nil
         fitRequest += 1
     }
 
@@ -268,6 +295,7 @@ final class AppModel {
             fileURL = url
             isDirty = false
             selection = []
+            editingDrawingID = nil
             recentFiles = recents.add(url)
             // Zoom to the job's parts rather than the whole sheet (an empty job shows the sheet).
             var r = Rect.empty

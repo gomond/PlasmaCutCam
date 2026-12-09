@@ -47,6 +47,8 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 | Area | What it does |
 |---|---|
 | Import | DXF (ASCII: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE with bulges, ELLIPSE, SPLINE, INSERT/blocks, OCS mirroring, `$INSUNITS`) and SVG (paths incl. curves/arcs, rect, circle, ellipse, polygon, groups, transforms, Inkscape layers). Loose segments are chained into contours (0.05 mm gap tolerance). Drop files onto the sheet to import. |
+| Drawing editor | Clean up and change a part's drawing without leaving the app: select (click, window, whole contour), delete, move, copy, rotate, mirror, scale, change layer; draw lines, rectangles, circles and arcs with snaps and typed coordinates; trim, join gaps, delete stray bits. Every copy on the sheet updates as you edit, with undo. |
+| Built-in help | **Help ▸ PlasmaCutCam Help** (⌘?) opens a user guide with a topic list and search; the Help menu also jumps straight to common topics. The pages are plain HTML in `Help/`, copied into the app by `scripts/build_app.sh`. |
 | Units | Work in mm or inches. Per-part unit override (treat a unitless DXF as inches) and scale factor. |
 | Parts | Multiple parts per job, quantities, copies, drag to move (⌥ snaps to 1 mm), arrow-key nudge, rotate (R / ⇧R or any angle), mirror, duplicate, delete. |
 | Nesting | **True-shape nesting**: parts interlock by their real outline, small parts drop into the holes of bigger ones (and are cut before the part around them), rotation in 180°/90°/45°/15° steps, pack-left or pack-down gravity, part spacing, sheet margin, runs in the background with progress and Cancel. Rectangular (bounding-box) nesting is still available. |
@@ -74,6 +76,41 @@ Opening a job or importing a drawing zooms to its parts; Zoom to Fit (⌘0, F or
 imported. Choosing a job opens it (offering to save unsaved changes first); choosing a drawing
 imports it into the current job. Files that were moved or renamed are still found; deleted ones drop
 off the list. Recent files also appear when you right-click PlasmaCutCam in the Dock.
+
+### Editing a drawing
+
+To clean up or change a part's drawing, **double-click the part on the sheet**, or use *Edit Drawing*
+(Parts tab, toolbar, or ⇧⌘E). The part opens on its own at its true size; **Done** (or ⇧⌘E again)
+takes you back to the sheet. Every change shows straight away on every copy of the part, and ⌘Z
+undoes it. Parts don't move on the sheet when the drawing grows or shrinks.
+
+| Tool | Key | How |
+|---|---|---|
+| Select | V | Click a line, ⇧-click to add, double-click for the whole contour. Drag a window: left to right picks what is fully inside, right to left also picks what it touches. Drag the selection to move it, ⌥-drag to copy, arrow keys nudge 1 mm (⇧ 10 mm), ⌫ deletes, ⌘A selects all. |
+| Line | L | Click point after point; each line is saved as you go. Return, Esc, right-click or double-click ends the chain. |
+| Rectangle | R | Click two opposite corners. |
+| Circle | C | Click the centre, then a point on the circle (or type the radius). |
+| Arc | A | Click the start, a point the arc passes through, then the end. |
+| Trim | T | Click the piece of a line or arc to cut away, up to the nearest crossings. A line nothing crosses is removed whole. |
+
+- **Snapping:** the cursor snaps to end points (□), mid points (△), centres (○), intersections (×)
+  and the grid; turn each on or off in the sidebar. Hold ⇧ to stay level, upright or at 45°.
+- **Typing coordinates:** while drawing, type `x,y` for an exact point, `@dx,dy` for a point relative
+  to the last one, or a single number for a length along the cursor's direction (a radius for a
+  circle), then press Return. Values are in the job's units.
+- **Selection** (sidebar): change layer, move or copy by an exact distance, rotate by an angle about the
+  selection's centre, scale, mirror left–right or up–down.
+- **Clean up** (sidebar): *Join gaps up to* bridges ends that almost meet; with lines selected it becomes
+  *Join Selected* and only joins those. The result (or why nothing could be joined, and how far the
+  nearest gap is) shows under the button. It also connects a line that
+  stops on a circle, arc or line partway along it (or just short of it), as in many manufacturers'
+  drawings, by splitting that circle, arc or line where the line meets it; you can then click each
+  piece on its own and delete the ones you don't want to cut. Join works within each layer.
+  *Delete pieces under* removes stray bits smaller than the size given. Ends that don't meet anything
+  show as red dots, and the sidebar counts them.
+- Pan with right-drag, middle-drag or two-finger scroll; zoom with the scroll wheel or pinch; F or ⌘0 fits.
+
+Lead-in edits stay on contours you didn't change.
 
 ### Moving lead-ins and pierce points
 
@@ -176,7 +213,7 @@ as its bounding box.
 
 ## Not (yet) included compared with SheetCAM
 
-Multiple sheets, nesting around existing sheet offcuts, text/font tools, Lua scripting posts, tabs/bridges,
+Multiple sheets, nesting around existing sheet offcuts, text/font tools, fillets and offsets in the drawing editor, Lua scripting posts, tabs/bridges,
 plate alignment, rotary tube cutting, binary DXF, and per-contour lead settings (length, type).
 
 ## Project layout

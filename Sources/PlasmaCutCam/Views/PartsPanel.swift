@@ -122,6 +122,10 @@ struct PartsPanel: View {
         }
         NumberField(title: "Scale factor", value: Binding(get: { dr.scale }, set: { if $0 > 0 { d.wrappedValue.setScale($0) } }), suffix: "×", digits: 4)
         IntField(title: "Quantity (for nesting)", value: d.quantity, range: 0...10000)
+        Button { model.beginEditing(dr.id) } label: {
+            Label("Edit Drawing…", systemImage: "pencil.and.outline").frame(maxWidth: .infinity)
+        }
+        .help("Clean up or change this part's drawing (or double-click the part on the sheet)")
         HStack {
             Button("Add copy") { model.addCopy(of: dr.id) }
             Spacer()

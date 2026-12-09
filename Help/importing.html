@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Importing drawings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Importing drawings</h1>
+<p class="lead">Bring DXF and SVG drawings into the job, and make sure they come in at the right size.</p>
+
+<h2>Ways to import</h2>
+<ul>
+  <li><span class="ui">File ▸ Import DXF / SVG…</span> (<kbd>⌘I</kbd>), or the <span class="ui">Import</span> button in the toolbar or the <span class="ui">Parts</span> tab.</li>
+  <li>Drag one or more files from the Finder onto the sheet.</li>
+  <li><span class="ui">File ▸ Open Recent</span>: the drawings section re-imports a drawing you used before.</li>
+  <li>Open a DXF or SVG with PlasmaCutCam from the Finder (right-click ▸ Open With).</li>
+</ul>
+<p>Each drawing becomes a <strong>part</strong>, listed in the <span class="ui">Parts</span> tab with its size,
+number of contours and layers.</p>
+
+<h2>What can be read</h2>
+<table class="wrap">
+  <tr><th>Format</th><th>Supported</th></tr>
+  <tr><td>DXF (ASCII)</td><td>LINE, ARC, CIRCLE, LWPOLYLINE and POLYLINE (with bulges), ELLIPSE, SPLINE,
+    INSERT (blocks, including mirrored and rotated ones), and the drawing units (<code>$INSUNITS</code>).
+    Other entities, such as text and dimensions, are skipped, and the import message says how many.</td></tr>
+  <tr><td>SVG</td><td>Paths (including curves and arcs), rect, circle, ellipse, line, polyline, polygon,
+    groups and transforms. Inkscape layers become layers.</td></tr>
+</table>
+<p>Binary DXF files can't be read: save the drawing as an ASCII DXF from your CAD program.
+Curves (splines, ellipses, SVG curves) are turned into fine arcs and lines.</p>
+
+<h2>Getting the size right</h2>
+<p>After importing, check the <span class="ui">Size</span> in the <span class="ui">Parts</span> tab.</p>
+<ul>
+  <li><span class="ui">Drawing units</span>: if the drawing came in at the wrong scale (common with DXF files
+    that don't say their units), choose <span class="ui">Inches (×25.4)</span> or
+    <span class="ui">Centimetres (×10)</span>. <span class="ui">As imported</span> uses the size in the file.</li>
+  <li><span class="ui">Scale factor</span>: any other scale, for example 0.5 for half size.</li>
+</ul>
+<p>The job's own units (millimetres or inches) are set in the <span class="ui">Job</span> tab. They only change how
+numbers are shown and the units of the G-code, not the size of the parts.</p>
+
+<h2>What happens when a drawing is imported</h2>
+<ul>
+  <li>Loose lines and arcs are joined into <strong>contours</strong> where their ends meet (within 0.05 mm).</li>
+  <li>Lines or arcs drawn twice, and identical shapes on top of each other, are removed, so outlines close properly.</li>
+  <li>A closed contour inside another closed contour is a <strong>hole</strong>: it's cut from the inside so its
+    lead-in is in the scrap, and it's cut before the part around it.</li>
+  <li>Contours that don't close are cut <em>on the line</em> with no kerf offset, and you get a warning. Use
+    the <a href="drawing-editor.html">drawing editor</a> to close the gaps.</li>
+</ul>
+
+<h2>Layers</h2>
+<p>Layers from the drawing are kept. They let an operation work on only some of the lines:</p>
+<ul>
+  <li>Layers named with <em>etch</em>, <em>mark</em>, <em>scribe</em> or <em>engrave</em> automatically get a
+    marking operation instead of being cut.</li>
+  <li>Any operation can be limited to chosen layers (see <a href="operations.html">Operations</a>).</li>
+</ul>
+
+<div class="tip"><p>Manufacturers' drawings (bearings, motors, brackets) often include centre lines, text and
+detail that you don't want to cut. Open the part in the <a href="drawing-editor.html">drawing editor</a> to
+delete them and close any gaps.</p></div>
+
+<div class="next"><a href="getting-started.html">‹ Getting started</a><a href="parts-and-nesting.html">Next: Parts and nesting ›</a></div>
+</main>
+</body>
+</html>
