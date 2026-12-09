@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MASSO and G-code</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>MASSO and G-code</h1>
+<p class="lead">Save the G-code for the machine, and see exactly what the MASSO DTHC post writes.</p>
+
+<h2>Posting G-code</h2>
+<ol class="steps">
+  <li>Check the job: simulate it and look at the warnings (see <a href="simulation.html">Checking the job</a>).</li>
+  <li>Choose <span class="ui">File ▸ Post G-code…</span> (<kbd>⌘E</kbd>) or press <span class="ui">Post G-code</span> in the toolbar.</li>
+  <li>Choose where to save. The file gets the post's extension (<code>.nc</code> for MASSO) once, even if you type it yourself.
+    If the file already exists you're asked before it's replaced.</li>
+  <li>Copy the file to the MASSO (USB stick or network) and load it.</li>
+</ol>
+
+<div class="warn"><p><strong>Dry-run new G-code first</strong> (torch off, or air only) and check the touch-off sequence on
+your machine before cutting.</p></div>
+
+<h2>The MASSO with MASSO DTHC post</h2>
+<p>The default post follows MASSO's plasma post processor requirements (MASSO software V5 or later):</p>
+<pre><code>G21 / G17 / G90 / G80 / G94
+T112 M6                                plasma mode (the tool stays 112)
+G200 F200 P3.8 D400 C1.5 V0 A0 O0 S0   written again whenever the tool changes
+G0 X.. Y..                             rapid to the pierce point at safe Z
+M3                                     MASSO touches off, pierces, waits D ms, drops to C
+M667 F600                              THC on (left out in small holes if set)
+G1 / G2 / G3 ...                       no Z moves while cutting
+M666                                   THC off
+M5
+G0 Z15</code></pre>
+
+<h3>Where the G200 values come from</h3>
+<table class="wrap">
+  <tr><th>G200</th><th>Set in PlasmaCutCam</th></tr>
+  <tr><td>F touch-off feed</td><td>Job ▸ MASSO plasma ▸ Touch-off feed</td></tr>
+  <tr><td>P pierce height, C cut height</td><td>The tool</td></tr>
+  <tr><td>D pierce delay</td><td>The tool's pierce delay, written in milliseconds</td></tr>
+  <tr><td>V arc voltage</td><td>The tool's arc voltage (0 = MASSO automatic voltage)</td></tr>
+  <tr><td>O probe input</td><td>Job ▸ MASSO plasma ▸ Probe input (O0 touch switch, O1 ohmic)</td></tr>
+  <tr><td>S stop after pierce</td><td>S1 when the sheet thickness is at least Job ▸ Pause after pierce from (0 = never)</td></tr>
+  <tr><td>A anti-dive</td><td>Always A0 (MASSO lists it as not yet available)</td></tr>
+</table>
+<p><code>M667 F</code> uses Job ▸ Torch height control ▸ THC Z feed. Marking and punch tools run without THC.</p>
+
+<h3>Set in the MASSO itself</h3>
+<ul>
+  <li>The torch touch offset (plasma settings).</li>
+  <li>The DTHC voltage divider.</li>
+</ul>
+<p>MASSO V4 plasma software isn't supported by this post.</p>
+
+<div class="next"><a href="simulation.html">‹ Checking the job</a><a href="post-processors.html">Next: Post processors ›</a></div>
+</main>
+</body>
+</html>

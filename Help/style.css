@@ -1,0 +1,112 @@
+/* PlasmaCutCam Help — shared style. Follows the Mac's light / dark appearance. */
+:root {
+  color-scheme: light dark;
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --line: #d2d2d7;
+  --panel: #f5f5f7;
+  --accent: #0a66d8;
+  --tip: #e8f3ff;
+  --tip-line: #7db4f5;
+  --warn: #fff4e0;
+  --warn-line: #f0a640;
+  --kbd: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f2f2f7;
+    --muted: #a1a1a6;
+    --line: #3a3a3c;
+    --panel: #232325;
+    --accent: #5aa8ff;
+    --tip: #10263f;
+    --tip-line: #2f6db3;
+    --warn: #36270f;
+    --warn-line: #b5781f;
+    --kbd: #2c2c2e;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  color: var(--text);
+  background: Canvas;
+}
+main { max-width: 780px; margin: 0 auto; padding: 28px 32px 48px; }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.crumb a { color: var(--muted); }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+.lead { font-size: 15px; color: var(--muted); margin: 0 0 22px; }
+h2 { font-size: 18px; margin: 30px 0 8px; padding-top: 4px; border-top: 1px solid var(--line); padding-top: 18px; }
+h3 { font-size: 15px; margin: 20px 0 6px; }
+p, ul, ol, table, figure, pre { margin: 0 0 12px; }
+ul, ol { padding-left: 22px; }
+li { margin: 3px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+strong { font-weight: 600; }
+code, pre { font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+code { background: var(--panel); border-radius: 4px; padding: 1px 4px; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+kbd {
+  display: inline;            /* inline (not inline-block) so "(⇧⌘E)" never breaks after the bracket */
+  font: 12px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--kbd);
+  white-space: nowrap;
+}
+.ui { font-weight: 600; }          /* names of buttons, fields and menus */
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; background: var(--panel); }
+td:first-child { white-space: nowrap; }
+table.wrap td:first-child { white-space: normal; }
+.tip, .warn {
+  border-left: 4px solid var(--tip-line);
+  background: var(--tip);
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 14px 0;
+}
+.warn { border-left-color: var(--warn-line); background: var(--warn); }
+.tip > :last-child, .warn > :last-child { margin-bottom: 0; }
+figure { margin: 16px 0; }
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.topics { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.topics li { margin: 0; }
+.topics a {
+  display: block;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+.topics a:hover { border-color: var(--accent); text-decoration: none; }
+.topics b { display: block; color: var(--accent); margin-bottom: 2px; }
+.topics span { font-size: 12.5px; color: var(--muted); }
+.steps { counter-reset: step; list-style: none; padding-left: 0; }
+.steps > li { counter-increment: step; position: relative; padding-left: 34px; margin: 10px 0; }
+.steps > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0;
+  width: 22px; height: 22px; border-radius: 11px;
+  background: var(--accent); color: white;
+  font-size: 12px; font-weight: 600; text-align: center; line-height: 22px;
+}
+.next { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }

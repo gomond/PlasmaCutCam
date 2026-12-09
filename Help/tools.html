@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tools (cut chart)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Tools (cut chart)</h1>
+<p class="lead">A tool is one line of your torch's cut chart: a material, thickness and amps, with its kerf, speed and heights.</p>
+
+<div class="warn"><p>The tools that come with PlasmaCutCam are examples only. Always use your torch maker's cut chart for
+amps, speed, heights and pierce delay.</p></div>
+
+<h2>The tool library</h2>
+<p>The <span class="ui">Tools</span> tab lists the job's tools. Use <span class="ui">New</span> to add one and
+<span class="ui">Duplicate</span> to start from a copy of the selected one. Select a tool to edit it.</p>
+<p><span class="ui">Save as default library for new jobs</span> keeps your tools, so every new job starts with them.</p>
+
+<h2>Tool settings</h2>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Type</td><td><span class="ui">Plasma cut</span>, <span class="ui">Marker / scribe</span> or <span class="ui">Center punch / spot</span>.</td></tr>
+  <tr><td>Tool number</td><td>For your reference and the G-code comments. The MASSO post always uses T112 (plasma mode).</td></tr>
+  <tr><td>Kerf width</td><td>The width of the cut. Parts are offset by half of it, so they come out at the drawn size.
+    Measure a test cut and adjust.</td></tr>
+  <tr><td>Feed rate</td><td>Cutting speed.</td></tr>
+  <tr><td>Pierce height</td><td>Torch height when the arc starts.</td></tr>
+  <tr><td>Pierce delay</td><td>How long the torch waits after piercing before it moves, in seconds.</td></tr>
+  <tr><td>Cut height</td><td>Torch height while cutting.</td></tr>
+  <tr><td>Torch height control</td><td>Turns THC on for this tool while cutting.</td></tr>
+  <tr><td>Arc voltage (0 = auto)</td><td>The voltage the THC holds. 0 lets the MASSO DTHC set it automatically.</td></tr>
+  <tr><td>Amps, Air pressure</td><td>Notes for your reference, so you know how to set the plasma cutter for this tool.</td></tr>
+</table>
+
+<p>Operations choose which tool they use (see <a href="operations.html">Operations</a>). For the MASSO DTHC, the
+pierce height, pierce delay, cut height and arc voltage go into the <code>G200</code> line (see
+<a href="masso-and-gcode.html">MASSO and G-code</a>).</p>
+
+<div class="next"><a href="lead-ins.html">‹ Lead-ins and pierce points</a><a href="operations.html">Next: Operations ›</a></div>
+</main>
+</body>
+</html>

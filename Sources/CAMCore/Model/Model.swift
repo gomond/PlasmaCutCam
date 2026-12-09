@@ -145,6 +145,33 @@ public struct Drawing: Codable, Identifiable, Hashable, Sendable {
         updateLead(contour) { $0.pierce = p.map { Vec2(w > 0 ? $0.x / w : 0, h > 0 ? $0.y / h : 0) } }
     }
 
+    /// Replaces the geometry with `new` (drawing coordinates, as shown) after an edit. The drawing is then
+    /// re-based so its bounds start at 0; returns that shift (new origin in the old coordinates).
+    /// Lead-in edits stay on contours that didn't change; the rest are dropped.
+    @discardableResult
+    public mutating func replaceContours(_ new: [Contour]) -> Vec2 {
+        struct Kept { let polyline: Polyline; let layer: String; let start: Vec2?; let pierce: Vec2?; let hole: Bool? }
+        let kept: [Kept] = leadEdits.compactMap { e in
+            guard contours.indices.contains(e.contour) else { return nil }
+            return Kept(polyline: contours[e.contour].polyline, layer: contours[e.contour].layer,
+                        start: editedStart(e.contour), pierce: editedPierce(e.contour), hole: e.hole)
+        }
+        let bb = new.reduce(Rect.empty) { $0.union($1.polyline.bounds) }
+        let shift = bb.isEmpty ? Vec2.zero : bb.min
+        let s = scale > 0 ? scale : 1
+        original = new.map { Contour(polyline: $0.polyline.transformed(.scale(1 / s, 1 / s)), layer: $0.layer) }
+        leadEdits = []
+        rebuild()
+        for k in kept {
+            guard let j = new.indices.first(where: { new[$0].layer == k.layer && new[$0].polyline.closed == k.polyline.closed
+                                                     && Chainer.sameClosed(new[$0].polyline, k.polyline, tolerance: 1e-6) }) else { continue }
+            if let h = k.hole { setCutAsHole(j, h) }
+            if let st = k.start { setLeadStart(j, near: st - shift) }
+            if let pz = k.pierce { setLeadPierce(j, at: pz - shift) }
+        }
+        return shift
+    }
+
     /// Cuts `contour` as a hole (lead-in inside it), as an outline (lead-in outside), or nil = automatic.
     /// A moved pierce point is dropped, since it would now be on the wrong side.
     public mutating func setCutAsHole(_ contour: Int, _ hole: Bool?) {
@@ -191,6 +218,16 @@ public struct Placement: Codable, Identifiable, Hashable, Sendable {
         var bb = Rect.empty
         for c in drawingBounds.corners { bb.include(m.apply(c)) }
         return m.then(.translation(position - bb.min))
+    }
+
+    /// After the drawing's geometry was re-based by `shift` (see `Drawing.replaceContours`), moves the
+    /// placement so unchanged geometry stays at the same place on the sheet.
+    public mutating func keepInPlace(oldBounds: Rect, newBounds: Rect, shift: Vec2) {
+        let old = transform(for: oldBounds)
+        var zero = self
+        zero.position = .zero
+        let t0 = zero.transform(for: newBounds).apply(.zero)
+        position = old.apply(.zero) + old.applyVector(shift) - t0
     }
 
     public func placedBounds(for drawingBounds: Rect) -> Rect {
@@ -377,6 +414,21 @@ public struct Project: Codable, Sendable {
                 placements.append(Placement(drawingID: drawing.id, position: p))
             }
         }
+    }
+
+    /// Replaces a drawing's geometry after editing (drawing coordinates, as shown). Every copy on the
+    /// sheet stays where it was. Returns the shift of the drawing's origin (see `Drawing.replaceContours`).
+    @discardableResult
+    public mutating func replaceGeometry(of id: UUID, with contours: [Contour]) -> Vec2 {
+        guard let di = drawings.firstIndex(where: { $0.id == id }) else { return .zero }
+        let oldBounds = drawings[di].bounds
+        let shift = drawings[di].replaceContours(contours)
+        let newBounds = drawings[di].bounds
+        for i in placements.indices where placements[i].drawingID == id {
+            placements[i].keepInPlace(oldBounds: oldBounds, newBounds: newBounds, shift: shift)
+        }
+        assignMarkingLayers(drawings[di].layers)
+        return shift
     }
 
     /// Layers named like "etch", "mark", "scribe" or "engrave" get a marking operation automatically.

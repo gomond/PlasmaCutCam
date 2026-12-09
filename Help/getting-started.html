@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Getting started</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Getting started</h1>
+<p class="lead">A quick tour of the window, then a first job from drawing to G-code.</p>
+
+<h2>The window</h2>
+<ul>
+  <li><strong>Sidebar</strong> (left), with four tabs:
+    <ul>
+      <li><span class="ui">Parts</span>: the drawings in the job, their quantities, and nesting.</li>
+      <li><span class="ui">Operations</span>: what happens to the parts (cut, mark, punch) and how.</li>
+      <li><span class="ui">Tools</span>: your cut chart.</li>
+      <li><span class="ui">Job</span>: sheet size, material, machine and post processor, estimates and warnings.</li>
+    </ul>
+  </li>
+  <li><strong>Sheet</strong> (right): the parts on the sheet with their cut paths. Green paths are outlines,
+    blue are holes, purple is marking, orange shows lead-ins, red dots are pierce points, and dashed red lines are
+    rapid moves.</li>
+  <li><strong>Toolbar</strong> (top): <span class="ui">Import</span>, <span class="ui">Nest</span>,
+    <span class="ui">Fit</span>, <span class="ui">Edit Drawing</span>, <span class="ui">Edit Leads</span>, the
+    <span class="ui">Rapids</span>, <span class="ui">Leads</span> and <span class="ui">G-code</span> switches, and
+    <span class="ui">Post G-code</span>.</li>
+  <li><strong>Simulation bar</strong> (below the sheet): play, stop, scrub through the cut and change its speed.</li>
+  <li><strong>Status bar</strong> (bottom): pierce count, cut length, estimated time and warnings.</li>
+</ul>
+
+<h2>Your first job</h2>
+<ol class="steps">
+  <li>Choose <span class="ui">File ▸ Import DXF / SVG…</span> (<kbd>⌘I</kbd>), or drop a drawing onto the sheet.
+    Check the size shown in the <span class="ui">Parts</span> tab. If it came in at the wrong scale, change
+    <span class="ui">Drawing units</span> (for example to <span class="ui">Inches (×25.4)</span>).</li>
+  <li>If the drawing needs tidying (stray lines, centre lines, gaps), double-click the part on the sheet to
+    open the <a href="drawing-editor.html">drawing editor</a>.</li>
+  <li>Set <span class="ui">Quantity (for nesting)</span> for each part and press <span class="ui">Nest</span>
+    (<kbd>⌘K</kbd>). You can also drag parts by hand.</li>
+  <li>In the <span class="ui">Tools</span> tab, enter the values from your torch's cut chart for the
+    material and amps you're using.</li>
+  <li>In the <span class="ui">Operations</span> tab, the <span class="ui">Cut parts</span> operation already cuts
+    everything. Add marking or centre-punch operations if you need them.</li>
+  <li>In the <span class="ui">Job</span> tab, set the sheet size, material thickness and post processor
+    (<span class="ui">MASSO with MASSO DTHC</span> is the default).</li>
+  <li>Press ▶ (or <kbd>Space</kbd>) to watch the simulation. Check the warnings in the status bar.</li>
+  <li>Choose <span class="ui">File ▸ Post G-code…</span> (<kbd>⌘E</kbd>) and save the file for the machine.</li>
+</ol>
+
+<div class="tip"><p>Every change can be undone with <kbd>⌘Z</kbd> and redone with <kbd>⇧⌘Z</kbd>.</p></div>
+
+<h2>Moving around the sheet</h2>
+<table>
+  <tr><th>To</th><th>Do this</th></tr>
+  <tr><td>Pan</td><td>Drag empty space, right-drag, or scroll with two fingers on a trackpad.</td></tr>
+  <tr><td>Zoom</td><td>Scroll wheel, pinch on a trackpad, or <kbd>⌘</kbd>-scroll.</td></tr>
+  <tr><td>Show the whole sheet</td><td>Double-click empty space, press <kbd>F</kbd>, or <span class="ui">View ▸ Zoom to Fit</span> (<kbd>⌘0</kbd>).</td></tr>
+</table>
+<p>Opening a job or importing a drawing zooms to its parts.</p>
+
+<h2>Saving and opening jobs</h2>
+<ul>
+  <li><span class="ui">File ▸ Save</span> (<kbd>⌘S</kbd>) saves the whole job (drawings, layout, tools,
+    operations and settings) as a <code>.pcc</code> file. <span class="ui">Save As…</span> is <kbd>⇧⌘S</kbd>.</li>
+  <li><span class="ui">File ▸ Open…</span> (<kbd>⌘O</kbd>) opens a job. You can also double-click a
+    <code>.pcc</code> file in the Finder.</li>
+  <li><span class="ui">File ▸ Open Recent</span> lists the last 10 jobs and the last 10 drawings. Choosing a
+    job opens it; choosing a drawing imports it into the current job. Recent files are also listed when you
+    right-click PlasmaCutCam in the Dock. <span class="ui">Clear Menu</span> empties the list.</li>
+  <li><span class="ui">File ▸ New Job</span> (<kbd>⌘N</kbd>) starts again. You're asked to save unsaved changes first.</li>
+</ul>
+
+<div class="next"><a href="index.html">‹ Help home</a><a href="importing.html">Next: Importing drawings ›</a></div>
+</main>
+</body>
+</html>

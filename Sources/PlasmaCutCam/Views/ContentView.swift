@@ -4,9 +4,40 @@ import CAMCore
 
 struct ContentView: View {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HSplitView {
+            if model.editingDrawingID != nil {
+                DrawingEditPanel(model: model)
+                    .frame(minWidth: 330, idealWidth: 370, maxWidth: 520)
+                VStack(spacing: 0) {
+                    SketchCanvasView(model: model)
+                        .frame(minWidth: 400, minHeight: 300)
+                    Divider()
+                    SketchStatusBar(model: model)
+                }
+                .layoutPriority(1)
+            } else {
+                sheetSidebar
+                sheetCanvas
+            }
+
+            if model.showGCode && model.editingDrawingID == nil {
+                GCodePanel(model: model)
+                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 600)
+            }
+        }
+        .toolbar { toolbar }
+        .onReceive(NotificationCenter.default.publisher(for: .pccShowHelp)) { note in
+            if let page = note.object as? String { HelpCenter.shared.page = page }
+            openWindow(id: "help")
+        }
+        .navigationTitle(model.project.name + (model.isDirty ? " — Edited" : ""))
+        .navigationSubtitle(model.editingDrawing.map { "Editing \($0.name)" } ?? model.currentPost.name)
+    }
+
+    private var sheetSidebar: some View {
             VStack(spacing: 0) {
                 Picker("", selection: $model.tab) {
                     ForEach(SidebarTab.allCases) { Text($0.rawValue).tag($0) }
@@ -26,7 +57,9 @@ struct ContentView: View {
                 .frame(maxHeight: .infinity)
             }
             .frame(minWidth: 330, idealWidth: 370, maxWidth: 520)
+    }
 
+    private var sheetCanvas: some View {
             VStack(spacing: 0) {
                 CanvasView(model: model)
                     .frame(minWidth: 400, minHeight: 300)
@@ -53,15 +86,6 @@ struct ContentView: View {
                 StatusBar(model: model)
             }
             .layoutPriority(1)
-
-            if model.showGCode {
-                GCodePanel(model: model)
-                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 600)
-            }
-        }
-        .toolbar { toolbar }
-        .navigationTitle(model.project.name + (model.isDirty ? " — Edited" : ""))
-        .navigationSubtitle(model.currentPost.name)
     }
 
     @ToolbarContentBuilder
@@ -76,9 +100,12 @@ struct ContentView: View {
                 .disabled(model.project.drawings.isEmpty || model.nestProgress != nil)
             Button { model.fitRequest += 1 } label: { Label("Fit", systemImage: "arrow.up.left.and.arrow.down.right") }
                 .help("Zoom to fit (F, or double-click)")
+            Button { model.editSelectedDrawing() } label: { Label("Edit Drawing", systemImage: "pencil.and.outline") }
+                .help("Edit the selected part's drawing (⇧⌘E, or double-click the part)")
+                .disabled(model.editingDrawingID != nil || model.drawingToEdit == nil)
             Toggle(isOn: $model.editLeads) { Label("Edit Leads", systemImage: "scope") }
                 .help("Move lead-ins and pierce points (L)")
-                .disabled(model.project.placements.isEmpty)
+                .disabled(model.project.placements.isEmpty || model.editingDrawingID != nil)
             Toggle(isOn: $model.showRapids) { Label("Rapids", systemImage: "arrow.triangle.swap") }
                 .help("Show rapid moves")
             Toggle(isOn: $model.showLeads) { Label("Leads", systemImage: "arrow.turn.down.right") }
