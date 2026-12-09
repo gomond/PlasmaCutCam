@@ -68,6 +68,7 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 5. Press ▶ to simulate, then **Post G-code** (⌘E).
 
 Canvas: drag empty space or right-drag to pan, scroll wheel / pinch / ⌘-scroll to zoom, double-click or F to fit, space to play/pause.
+Opening a job or importing a drawing zooms to its parts; Zoom to Fit (⌘0, F or double-click) shows the whole sheet.
 
 ### Moving lead-ins and pierce points
 

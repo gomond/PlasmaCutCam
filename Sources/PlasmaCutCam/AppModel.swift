@@ -263,6 +263,10 @@ final class AppModel {
             fileURL = url
             isDirty = false
             selection = []
+            // Zoom to the job's parts rather than the whole sheet (an empty job shows the sheet).
+            var r = Rect.empty
+            for pl in p.placements { if let d = p.drawing(pl.drawingID) { r = r.union(pl.placedBounds(for: d.bounds)) } }
+            pendingFitRect = r.isEmpty ? nil : r
             fitRequest += 1
         } catch {
             alert("Could not open project", error.localizedDescription)
