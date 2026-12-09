@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checking the job</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Checking the job</h1>
+<p class="lead">Before posting, watch the cut in the simulation, look at the warnings, and read the G-code if you like.</p>
+
+<h2>Simulation</h2>
+<p>The bar under the sheet plays the job back:</p>
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>▶ / ❚❚</td><td>Play or pause (<kbd>Space</kbd>, or <span class="ui">View ▸ Play Simulation</span>, <kbd>⌥⌘P</kbd>).</td></tr>
+  <tr><td>■</td><td>Stop and go back to the normal view.</td></tr>
+  <tr><td>Slider</td><td>Drag to any point in the job.</td></tr>
+  <tr><td>Speed</td><td>Play at 1×, 2×, 5×, 10×, 25×, 50× or 100× real time.</td></tr>
+</table>
+<p>The torch position is shown and finished cuts turn yellow (orange in light mode), so you can check the cut order
+and that holes are cut before the part around them.</p>
+
+<h2>What the sheet shows</h2>
+<ul>
+  <li>Cut paths: outlines in green, holes in blue and marking in purple, with an arrow for the cut direction.
+    Lead-ins and lead-outs are orange.</li>
+  <li>Red dots: pierce points. A ring around one means it has been moved.</li>
+  <li><span class="ui">Rapids</span> (toolbar or <span class="ui">View ▸ Show Rapids</span>): the dashed moves between cuts.</li>
+  <li><span class="ui">Leads</span> (toolbar or <span class="ui">View ▸ Show Lead-ins</span>): lead-ins and lead-outs.</li>
+</ul>
+
+<h2>Estimates and warnings</h2>
+<p>The status bar shows the number of pierces, the cut length and the estimated time. If anything needs checking,
+it shows the number of warnings: the list is in the <span class="ui">Job</span> tab under <span class="ui">Warnings</span>.
+See <a href="troubleshooting.html">Troubleshooting</a>.</p>
+
+<h2>The G-code view</h2>
+<p>Turn on <span class="ui">G-code</span> in the toolbar (or <span class="ui">View ▸ Show G-code</span>, <kbd>⌥⌘G</kbd>) to show the
+G-code beside the sheet as it will be saved.</p>
+
+<div class="next"><a href="job-settings.html">‹ Job settings</a><a href="masso-and-gcode.html">Next: MASSO and G-code ›</a></div>
+</main>
+</body>
+</html>

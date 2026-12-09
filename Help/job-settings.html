@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job settings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Job settings</h1>
+<p class="lead">The <span class="ui">Job</span> tab holds the sheet, the machine and post processor, and the estimate and warnings for the job.</p>
+
+<h2>Job</h2>
+<p><span class="ui">Units</span>: <span class="ui">Millimetres</span> or <span class="ui">Inches</span>. This sets how numbers are
+shown and the units of the G-code (<code>G21</code> or <code>G20</code>). It doesn't change the size of anything.</p>
+
+<h2>Sheet / material</h2>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Thickness</td><td>Material thickness. It's written into the G-code header, and the MASSO post uses it for
+    <span class="ui">Pause after pierce from</span>.</td></tr>
+  <tr><td>Width (X), Height (Y)</td><td>The size of the sheet. The <span class="ui">Presets</span> buttons set common sizes
+    (4×4 ft, 4×8 ft, 2×1 m, 3×1.5 m).</td></tr>
+</table>
+
+<h2>Machine &amp; post processor</h2>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Post processor</td><td>Which controller the G-code is written for. See <a href="post-processors.html">Post processors</a>.</td></tr>
+  <tr><td>Customise post…</td><td>Copies the selected post to a file you can edit and shows it in the Finder.
+    <span class="ui">Reload posts</span> reads your changes.</td></tr>
+  <tr><td>Safe Z (rapid height)</td><td>Torch height for rapid moves between cuts.</td></tr>
+  <tr><td>Plunge feed</td><td>Feed for Z moves, for posts that move Z themselves.</td></tr>
+  <tr><td>Rapid speed (for estimates)</td><td>Your machine's rapid speed, used only for the time estimate.</td></tr>
+  <tr><td>Return to X0 Y0 at end</td><td>Sends the torch back to the origin when the job ends.</td></tr>
+</table>
+
+<h2>Torch height control</h2>
+<ul>
+  <li><span class="ui">THC Z feed</span>: how fast the THC may move Z (the <code>F</code> of <code>M667</code> on MASSO).</li>
+  <li><span class="ui">THC off in small holes</span>: switches THC off in holes smaller than the operation's small-hole size,
+    where the torch would otherwise dive.</li>
+</ul>
+<p>The arc voltage is set on each tool (0 = automatic).</p>
+
+<p>The next section depends on the post processor: <span class="ui">MASSO plasma (G200)</span> for the MASSO post,
+<span class="ui">Touch-off (floating head, G31)</span> for the others.</p>
+
+<h2>MASSO plasma (G200)</h2>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Touch-off feed (F)</td><td>How fast the torch comes down to find the sheet.</td></tr>
+  <tr><td>Probe input (O)</td><td><span class="ui">Touch / float switch (O0)</span> or <span class="ui">Ohmic (O1)</span>.</td></tr>
+  <tr><td>Pause after pierce from (S1)</td><td>For sheet this thick or thicker, MASSO stops after each pierce so you can clear
+    slag (S1). 0 = never.</td></tr>
+</table>
+<p>The pierce height, pierce delay and cut height come from the tool. MASSO's <code>M3</code> does the touch-off,
+pierce and drop to cut height itself. Set the torch touch offset in MASSO's plasma settings.
+See <a href="masso-and-gcode.html">MASSO and G-code</a>.</p>
+
+<h2>Touch-off (floating head, G31)</h2>
+<p><span class="ui">Probe to Z</span>, <span class="ui">Probe feed</span> and <span class="ui">Switch offset</span> are used by
+posts that probe before each pierce (Mach3 / Mach4 THC). <span class="ui">Probe feed</span> is the same setting as
+the MASSO <span class="ui">Touch-off feed</span>.</p>
+
+<h2>Estimate</h2>
+<p>The number of cuts and pierces, the cut length, rapid travel and estimated time.
+<span class="ui">Overhead per pierce</span> is added to the estimate for every pierce, on top of the tool's pierce delay,
+to allow for the touch-off and arc start. Time a real job and adjust it so the estimate matches.</p>
+
+<h2>Warnings</h2>
+<p>Anything that needs checking before you cut is listed here and counted in the status bar.
+See <a href="troubleshooting.html">Troubleshooting</a> for what each warning means.</p>
+
+<div class="next"><a href="operations.html">‹ Operations</a><a href="simulation.html">Next: Checking the job ›</a></div>
+</main>
+</body>
+</html>

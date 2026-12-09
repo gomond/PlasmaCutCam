@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operations</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Operations</h1>
+<p class="lead">Operations say what happens to the parts (cut, mark or punch), with which tool, and how.</p>
+
+<h2>The operation list</h2>
+<p>Operations run from top to bottom. A new job has one, <span class="ui">Cut parts</span>, which cuts every part.
+Use <span class="ui">Add operation</span> for more, and select an operation to edit it.</p>
+<p>Layers named with <em>etch</em>, <em>mark</em>, <em>scribe</em> or <em>engrave</em> automatically get a marking operation.
+A layer that an operation is limited to is skipped by operations set to <span class="ui">All layers</span>, so it isn't cut twice.</p>
+
+<h2>Operation types</h2>
+<table class="wrap">
+  <tr><th>Type</th><th>What it does</th></tr>
+  <tr><td>Plasma cut</td><td>Cuts the contours with kerf compensation, lead-ins and lead-outs.</td></tr>
+  <tr><td>Mark / etch</td><td>Runs along the lines with no offset, using a marking tool. No THC.</td></tr>
+  <tr><td>Center punch holes</td><td>Spots the centre of every hole up to <span class="ui">Holes up to Ø</span>, for drilling later.
+    Add a cut operation after it if you also want the holes cut.</td></tr>
+</table>
+
+<h2>Applies to</h2>
+<p>Turn off <span class="ui">All layers</span> to choose which layers the operation works on, and
+<span class="ui">All parts</span> to choose which parts.</p>
+
+<h2>Path</h2>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Cut side</td><td><span class="ui">Auto (outside parts, inside holes)</span> is right for most work.
+    <span class="ui">Outside</span>, <span class="ui">Inside</span> and <span class="ui">On the line</span> force one side.
+    To change one contour only, right-click its pierce point (see <a href="lead-ins.html">Lead-ins</a>).</td></tr>
+  <tr><td>Extra allowance</td><td>Leaves extra material (positive) or takes more away (negative) on top of half the kerf.</td></tr>
+  <tr><td>Direction</td><td><span class="ui">Standard (outer CW, holes CCW)</span> puts the good edge on the part with most torches.
+    <span class="ui">Reversed</span> swaps it.</td></tr>
+  <tr><td>Start point</td><td>Where each cut starts: <span class="ui">Middle of longest edge</span>,
+    <span class="ui">Nearest to previous cut</span> or <span class="ui">Sharpest corner</span>.</td></tr>
+</table>
+
+<h2>Lead in / out</h2>
+<ul>
+  <li><span class="ui">Lead in</span> and <span class="ui">Lead out</span>: <span class="ui">None</span>,
+    <span class="ui">Line</span> (with a <span class="ui">Length</span> and <span class="ui">Angle</span>; 90° is square to the edge)
+    or <span class="ui">Arc</span> (with a <span class="ui">Radius</span> and <span class="ui">Sweep</span>).</li>
+  <li><span class="ui">Overcut</span>: carries the cut past its start, to make sure the part drops free.</li>
+</ul>
+
+<h2>Small holes</h2>
+<p>Holes smaller than <span class="ui">Holes smaller than Ø</span> are cut at <span class="ui">Cut at feed</span>
+(a percentage of the normal feed), for rounder holes. With <span class="ui">THC off in small holes</span> in the
+<span class="ui">Job</span> tab, torch height control is also switched off for them.</p>
+
+<h2>Cut order</h2>
+<p>Holes are cut before the part around them, and parts nested inside holes before the part around them.
+Otherwise the next cut is the nearest one, to keep rapid moves short.</p>
+
+<div class="next"><a href="tools.html">‹ Tools (cut chart)</a><a href="job-settings.html">Next: Job settings ›</a></div>
+</main>
+</body>
+</html>

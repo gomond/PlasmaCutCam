@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parts and nesting</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Parts and nesting</h1>
+<p class="lead">Set how many of each part you need, place them by hand or let PlasmaCutCam nest them on the sheet.</p>
+
+<h2>The Parts tab</h2>
+<p>Each drawing in the job has its own section:</p>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Size, Contours, Layers</td><td>What was imported. Check the size before cutting.</td></tr>
+  <tr><td>Drawing units, Scale factor</td><td>Fix a drawing that came in at the wrong size (see <a href="importing.html">Importing drawings</a>).</td></tr>
+  <tr><td>Quantity (for nesting)</td><td>How many copies <span class="ui">Nest</span> places on the sheet.</td></tr>
+  <tr><td>Lead-in edits</td><td>How many lead-ins you've moved on this part; <span class="ui">Reset</span> puts them all back.</td></tr>
+  <tr><td>Edit Drawing…</td><td>Opens the part in the <a href="drawing-editor.html">drawing editor</a>.</td></tr>
+  <tr><td>Add copy</td><td>Places one more copy on the sheet.</td></tr>
+  <tr><td>Remove part</td><td>Removes the drawing and all its copies from the job.</td></tr>
+</table>
+
+<h2>Placing parts by hand</h2>
+<p>Click a part on the sheet to select it (<kbd>⇧</kbd>-click to select more than one). The
+<span class="ui">Selected part</span> section shows its <span class="ui">X</span> and <span class="ui">Y</span>
+position, <span class="ui">Rotation</span> and <span class="ui">Mirrored</span> switch.</p>
+<table>
+  <tr><th>To</th><th>Do this</th></tr>
+  <tr><td>Move</td><td>Drag the part. Hold <kbd>⌥</kbd> to snap to whole millimetres.</td></tr>
+  <tr><td>Nudge</td><td>Arrow keys move 1 mm; with <kbd>⇧</kbd>, 10 mm.</td></tr>
+  <tr><td>Rotate 90°</td><td><kbd>R</kbd> turns counter-clockwise, <kbd>⇧R</kbd> clockwise. Type any angle in <span class="ui">Rotation</span>.</td></tr>
+  <tr><td>Duplicate</td><td><span class="ui">Part ▸ Duplicate</span> (<kbd>⌘D</kbd>).</td></tr>
+  <tr><td>Delete a copy</td><td><kbd>⌫</kbd></td></tr>
+  <tr><td>Select all parts</td><td><span class="ui">Part ▸ Select All Parts</span> (<kbd>⇧⌘A</kbd>).</td></tr>
+</table>
+<p>A part that hangs over the edge of the sheet gets a warning.</p>
+
+<h2>Nesting</h2>
+<p>Press <span class="ui">Nest</span> (<kbd>⌘K</kbd>) to lay out the quantity of every part on the sheet.
+Nesting runs in the background with a progress bar; press <span class="ui">Cancel</span> to stop it.</p>
+<table class="wrap">
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Part spacing</td><td>The gap left between parts. Allow for the kerf plus a little.</td></tr>
+  <tr><td>Sheet margin</td><td>The strip left clear around the edge of the sheet.</td></tr>
+  <tr><td>Method</td><td><span class="ui">True shape</span> packs parts by their real outline, so they interlock and small parts drop
+    into the holes of bigger ones. <span class="ui">Rectangular (bounding box)</span> treats each part as its surrounding rectangle.</td></tr>
+  <tr><td>Rotation</td><td>Which turns are tried: <span class="ui">None</span>, <span class="ui">180°</span>,
+    <span class="ui">90°</span>, <span class="ui">45°</span> or <span class="ui">15° steps</span>. Finer steps nest
+    tighter but take longer. Rectangular nesting only uses 90° turns.</td></tr>
+  <tr><td>Gravity</td><td><span class="ui">Pack to the left (X)</span> or <span class="ui">Pack to the bottom (Y)</span>.</td></tr>
+  <tr><td>Nest parts inside holes</td><td>Lets small parts fill the holes of larger ones. They're cut before the part around them.</td></tr>
+  <tr><td>Accuracy</td><td>The grid true-shape nesting works on, from <span class="ui">Coarse (2 mm grid, fast)</span> to
+    <span class="ui">Very fine (0.25 mm grid, slow)</span>. <span class="ui">Automatic</span> picks one from the sheet size and spacing.</td></tr>
+</table>
+
+<h3>How true-shape nesting works</h3>
+<p>Each part is laid on a fine grid. A grid cell counts as used whenever any material touches it, so parts can
+never come closer than the spacing (only up to one grid cell further apart). Parts are placed largest first, at the
+first free spot in the gravity direction, trying every allowed rotation. Only contours cut by a plasma-cut operation
+count as holes, so an etched circle isn't filled. A part whose outline is broken (open) is nested as its rectangle.</p>
+
+<div class="next"><a href="importing.html">‹ Importing drawings</a><a href="drawing-editor.html">Next: The drawing editor ›</a></div>
+</main>
+</body>
+</html>

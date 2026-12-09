@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Troubleshooting</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Troubleshooting</h1>
+<p class="lead">What the warnings mean, and fixes for common problems.</p>
+
+<h2>Warnings</h2>
+<p>Warnings are counted in the status bar and listed in the <span class="ui">Job</span> tab under <span class="ui">Warnings</span>.</p>
+<table class="wrap">
+  <tr><th>Warning</th><th>What to do</th></tr>
+  <tr><td><em>… open contour on layer '…' is cut on the line (no kerf offset). Check for gaps in the drawing.</em></td>
+    <td>An outline doesn't close, so PlasmaCutCam can't tell inside from outside. Open the part in the
+    <a href="drawing-editor.html">drawing editor</a>, find the red dots and use <span class="ui">Join</span>, or delete the
+    line if it's a centre line or construction line that shouldn't be cut.</td></tr>
+  <tr><td><em>… is (partly) outside the sheet.</em></td>
+    <td>Move the part onto the sheet, nest again, or check the sheet size in the <span class="ui">Job</span> tab.</td></tr>
+  <tr><td><em>… a pierce point is off the sheet – the torch would pierce thin air.</em></td>
+    <td>A lead-in starts past the edge of the sheet. Move the part in from the edge or move the lead-in
+    (see <a href="lead-ins.html">Lead-ins</a>).</td></tr>
+  <tr><td><em>… a moved pierce point is on the part side of the cut, or its lead-in crosses the part.</em></td>
+    <td>A pierce point you placed would cut into the part. Drag it into the scrap, or right-click it and choose
+    <span class="ui">Reset This Lead-in</span>.</td></tr>
+  <tr><td><em>… a … mm feature is too small for the kerf and was skipped.</em></td>
+    <td>A hole or slot is narrower than the kerf, so it can't be cut. Make it bigger, punch it instead
+    (<span class="ui">Center punch holes</span> operation) and drill it, or ignore the warning if it doesn't matter.</td></tr>
+  <tr><td><em>Operation '…' has no tool selected.</em></td>
+    <td>Choose a tool for the operation in the <span class="ui">Operations</span> tab.</td></tr>
+</table>
+
+<h2>Importing</h2>
+<table class="wrap">
+  <tr><th>Problem</th><th>What to do</th></tr>
+  <tr><td>The part is 25.4 times too big or too small</td>
+    <td>The file didn't say its units. Change <span class="ui">Drawing units</span> in the <span class="ui">Parts</span> tab.</td></tr>
+  <tr><td><em>Binary DXF is not supported – save as ASCII DXF.</em></td>
+    <td>Save the drawing again from your CAD program as an ASCII DXF.</td></tr>
+  <tr><td><em>No usable geometry was found in the file.</em></td>
+    <td>The file has nothing that can be cut, for example only text or dimensions. Text has to be turned into outlines
+    in your CAD program first.</td></tr>
+  <tr><td>The import message says entities were ignored</td>
+    <td>Text, dimensions, hatching and similar are skipped. That's usually what you want.</td></tr>
+  <tr><td>There are extra lines (centre lines, borders, text boxes)</td>
+    <td>Delete them in the <a href="drawing-editor.html">drawing editor</a>, or limit the cut operation to the layers
+    you want (see <a href="operations.html">Operations</a>).</td></tr>
+</table>
+
+<h2>Cutting</h2>
+<table class="wrap">
+  <tr><th>Problem</th><th>What to do</th></tr>
+  <tr><td>Parts are too small or too big</td>
+    <td>Measure a test cut and adjust the tool's <span class="ui">Kerf width</span>. A bigger kerf setting makes parts bigger and holes smaller.</td></tr>
+  <tr><td>A hole is cut as if it were a part (lead-in on the wrong side)</td>
+    <td>Right-click its pierce point and choose <span class="ui">Cut as Hole — Lead-in Inside</span>.</td></tr>
+  <tr><td>Small holes are oval or the torch dives in them</td>
+    <td>Set <span class="ui">Holes smaller than Ø</span> and <span class="ui">Cut at feed</span> on the operation, and turn on
+    <span class="ui">THC off in small holes</span> in the <span class="ui">Job</span> tab.</td></tr>
+  <tr><td>The torch doesn't touch off, or pierces at the wrong height (MASSO)</td>
+    <td>Check the probe input (O0 or O1) and touch-off feed in the <span class="ui">Job</span> tab, and the torch touch offset
+    in MASSO's plasma settings. See <a href="masso-and-gcode.html">MASSO and G-code</a>.</td></tr>
+  <tr><td>The estimated time is wrong</td>
+    <td>Set <span class="ui">Rapid speed</span> to your machine's speed and adjust <span class="ui">Overhead per pierce</span>
+    in the <span class="ui">Job</span> tab.</td></tr>
+</table>
+
+<h2>The drawing editor</h2>
+<table class="wrap">
+  <tr><th>Problem</th><th>What to do</th></tr>
+  <tr><td><span class="ui">Join</span> says nothing was joined</td>
+    <td>Read the note under the button: it gives the size of the nearest gap. Make <span class="ui">Join gaps up to</span>
+    bigger than that, or check that the lines are on the same layer. Centre lines can't be joined; delete them.</td></tr>
+  <tr><td>Letter keys don't change the tool</td>
+    <td>Click the drawing first so it has the keyboard (a text box in the sidebar may have it).</td></tr>
+  <tr><td>I changed the wrong thing</td>
+    <td><kbd>⌘Z</kbd> undoes each change, even after you've gone back to the sheet.</td></tr>
+</table>
+
+<div class="next"><a href="keyboard-shortcuts.html">‹ Keyboard shortcuts</a><a href="index.html">Help home ›</a></div>
+</main>
+</body>
+</html>
