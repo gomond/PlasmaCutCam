@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lead-ins and pierce points</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
+<h1>Lead-ins and pierce points</h1>
+<p class="lead">Every cut starts with a pierce and a lead-in. You can move them, and choose which side of a contour is cut.</p>
+
+<figure>
+  <img src="images/lead-ins.png" alt="Lead-ins being edited on the sheet">
+  <figcaption>Edit Leads mode: pierce points are red dots; moved lead-ins have a ring around the pierce point.</figcaption>
+</figure>
+
+<h2>Where lead-ins go</h2>
+<p>The operation decides the normal lead-in (see <a href="operations.html">Operations</a>): its type, length, the start
+point rule and the side. Holes are found automatically: a closed contour inside another closed contour is cut
+from the inside, so its lead-in is in the scrap. Lead-ins are shortened automatically in small holes.</p>
+
+<h2>Moving a lead-in</h2>
+<ul>
+  <li><strong>Drag a pierce point</strong> (red dot) to slide the lead-in around its contour. This works at any time.</li>
+  <li><strong><kbd>⌥</kbd>-drag a pierce point</strong> to put it anywhere, for example in a scrap area. The lead-in
+    becomes a straight line from there to the contour.</li>
+  <li><strong>Edit Leads mode</strong> (toolbar, <kbd>L</kbd> or <kbd>⌘L</kbd>) also lets you click anywhere on a contour
+    to start its cut there. Parts can't be dragged while it's on. Press <kbd>Esc</kbd> or <span class="ui">Done</span> to leave it.</li>
+</ul>
+<p>A plain drag or click puts the operation's normal lead-in at the new spot; only <kbd>⌥</kbd>-drag keeps a free pierce point.</p>
+
+<h2>Cutting from the waste side</h2>
+<p>Right-click a pierce point to choose which side a contour is cut from:</p>
+<table class="wrap">
+  <tr><th>Choice</th><th>Use it when</th></tr>
+  <tr><td>Cut as Hole — Lead-in Inside</td><td>The inside of the contour is scrap (a cut-out). The kerf and lead-in go inside.</td></tr>
+  <tr><td>Cut as Outline — Lead-in Outside</td><td>The inside is the part you keep. The kerf and lead-in go outside.</td></tr>
+  <tr><td>Choose Side Automatically</td><td>Undoes either choice.</td></tr>
+</table>
+<p>The same menu resets that lead-in, or every lead-in on the part.</p>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Moved lead-ins have a ring around the pierce point.</li>
+  <li>Lead-in edits belong to the part, so every copy uses them, and they stay put when parts are nested,
+    moved or rotated.</li>
+  <li><span class="ui">Lead-in edits ▸ Reset</span> in the <span class="ui">Parts</span> tab clears all of a part's edits.</li>
+  <li>You get a warning when a free pierce point is on the part side of the cut (red ring), when its lead-in
+    crosses the part, or when a pierce point is off the sheet.</li>
+</ul>
+
+<div class="next"><a href="drawing-editor.html">‹ The drawing editor</a><a href="tools.html">Next: Tools (cut chart) ›</a></div>
+</main>
+</body>
+</html>
