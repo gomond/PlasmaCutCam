@@ -126,6 +126,19 @@ public struct PostProcessor: Codable, Identifiable, Hashable, Sendable {
         self.punch = punch; self.smallHoleStart = smallHoleStart; self.smallHoleEnd = smallHoleEnd
     }
 
+    /// The file to write for a name chosen in a save panel: adds this post's extension when there is
+    /// none, and removes a repeated one ("Job.nc.nc" → "Job.nc"). Another extension the user typed is kept.
+    public func outputURL(for url: URL) -> URL {
+        let ext = fileExtension.lowercased()
+        guard !ext.isEmpty else { return url }
+        var u = url
+        while u.pathExtension.lowercased() == ext && u.deletingPathExtension().pathExtension.lowercased() == ext {
+            u = u.deletingPathExtension()
+        }
+        if u.pathExtension.isEmpty { u = u.appendingPathExtension(fileExtension) }
+        return u
+    }
+
     // MARK: Generation
 
     public func generate(project: Project, toolpath: Toolpath, programName: String? = nil) -> String {

@@ -70,6 +70,11 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 Canvas: drag empty space or right-drag to pan, scroll wheel / pinch / ⌘-scroll to zoom, double-click or F to fit, space to play/pause.
 Opening a job or importing a drawing zooms to its parts; Zoom to Fit (⌘0, F or double-click) shows the whole sheet.
 
+**File ▸ Open Recent** lists the last 10 jobs you opened or saved and the last 10 drawings you
+imported. Choosing a job opens it (offering to save unsaved changes first); choosing a drawing
+imports it into the current job. Files that were moved or renamed are still found; deleted ones drop
+off the list. Recent files also appear when you right-click PlasmaCutCam in the Dock.
+
 ### Moving lead-ins and pierce points
 
 - **Drag a pierce point** (red dot) to slide the lead-in around its contour. This works at any time.

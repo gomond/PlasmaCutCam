@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for u in urls { model?.open(url: u) }
+        for u in urls { model?.openAsked(url: u) }
     }
 }
 
@@ -36,42 +36,18 @@ struct PlasmaCutCamApp: App {
         }
         .defaultSize(width: 1400, height: 900)
         .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("New Job") { model.newProject() }.keyboardShortcut("n")
-                Button("Open…") { model.openProject() }.keyboardShortcut("o")
-                Divider()
-                Button("Import DXF / SVG…") { model.importDrawingPanel() }.keyboardShortcut("i")
-            }
+            // Menu contents live in small views: SwiftUI only refreshes menu items (enabled state,
+            // checkmarks, Open Recent) when they are inside a View that reads the model.
+            CommandGroup(replacing: .newItem) { FileMenuItems(model: model) }
             CommandGroup(replacing: .saveItem) {
                 Button("Save") { model.save() }.keyboardShortcut("s")
                 Button("Save As…") { model.save(as: true) }.keyboardShortcut("s", modifiers: [.command, .shift])
                 Divider()
                 Button("Post G-code…") { model.exportGCode() }.keyboardShortcut("e")
             }
-            CommandGroup(replacing: .undoRedo) {
-                Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
-                Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
-            }
-            CommandMenu("Part") {
-                Button("Nest All Parts") { model.nest() }.keyboardShortcut("k")
-                Divider()
-                Button("Rotate 90° CCW") { model.rotateSelection(by: 90) }.disabled(model.selection.isEmpty)
-                Button("Rotate 90° CW") { model.rotateSelection(by: -90) }.disabled(model.selection.isEmpty)
-                Button("Duplicate") { model.duplicateSelection() }.keyboardShortcut("d").disabled(model.selection.isEmpty)
-                Button("Select All Parts") { model.selection = Set(model.project.placements.map { $0.id }) }
-                    .keyboardShortcut("a", modifiers: [.command, .shift])
-            }
-            CommandMenu("View") {
-                Button("Zoom to Fit") { model.fitRequest += 1 }.keyboardShortcut("0")
-                Toggle("Show Rapids", isOn: $model.showRapids)
-                Toggle("Show Lead-ins", isOn: $model.showLeads)
-                Toggle("Edit Lead-ins", isOn: $model.editLeads).keyboardShortcut("l")
-                Toggle("Show G-code", isOn: $model.showGCode).keyboardShortcut("g", modifiers: [.command, .option])
-                Divider()
-                Button(model.simPlaying ? "Pause Simulation" : "Play Simulation") { model.simToggle() }
-                    .keyboardShortcut("p", modifiers: [.command, .option])
-                Button("Stop Simulation") { model.simStop() }
-            }
+            CommandGroup(replacing: .undoRedo) { UndoMenuItems(model: model) }
+            CommandMenu("Part") { PartMenuItems(model: model) }
+            CommandMenu("View") { ViewMenuItems(model: model) }
         }
     }
 }
@@ -105,6 +81,36 @@ enum DebugSnapshot {
                        let hit = model.pierceHit(h.pierce, tolerance: 0.5) {
                         model.pinLeadStart(hit.target, at: h.contourStart)
                         model.moveLeadPierce(hit.target, to: h.contourStart + (h.pierce - h.contourStart) * 2.5)
+                    }
+                }
+            }
+            // PCC_MENUDUMP=1 logs File ▸ Open Recent; PCC_MENUPICK=<title> also picks that item.
+            if env["PCC_MENUDUMP"] != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["PCC_MENUDELAY"] ?? "0.5") ?? 0.5)) {
+                    func log(_ s: String) { FileHandle.standardError.write("menu: \(s)\n".data(using: .utf8)!) }
+                    guard let file = NSApp.mainMenu?.items.first(where: { $0.title == "File" })?.submenu,
+                          let recent = file.items.first(where: { $0.title == "Open Recent" })?.submenu else {
+                        log("no Open Recent menu"); return
+                    }
+                    log("app active: \(NSApp.isActive), File delegate: \(String(describing: file.delegate.map { type(of: $0) })), Recent delegate: \(String(describing: recent.delegate.map { type(of: $0) }))")
+                    // what AppKit does when the user opens the menus
+                    let edit = NSApp.mainMenu?.items.first(where: { $0.title == "Edit" })?.submenu
+                    for m in [file, recent] + (edit.map { [$0] } ?? []) {
+                        m.delegate?.menuNeedsUpdate?(m)
+                        m.delegate?.menuWillOpen?(m)
+                        m.update()
+                    }
+                    if let undo = NSApp.mainMenu?.items.first(where: { $0.title == "Edit" })?.submenu?.items.first(where: { $0.title == "Undo" }) {
+                        log("Undo enabled: \(undo.isEnabled), model.canUndo: \(model.canUndo), recentFiles: \(model.recentFiles.count)")
+                    }
+                    for item in recent.items {
+                        log(item.isSeparatorItem ? "----" : "\(item.title)\(item.isEnabled ? "" : " [disabled]")")
+                    }
+                    if let pick = env["PCC_MENUPICK"], let i = recent.items.firstIndex(where: { $0.title == pick }) {
+                        recent.performActionForItem(at: i)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            log("picked \(pick): job \(model.fileURL?.lastPathComponent ?? "none"), \(model.project.placements.count) parts, dirty \(model.isDirty)")
+                        }
                     }
                 }
             }
@@ -148,8 +154,9 @@ enum DebugSnapshot {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { waitForNest(t + 1) }
                 }
                 waitForNest(0)
-            } else if env["PCC_DRAGTEST"] != nil {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { shot(0) }
+            } else if env["PCC_DRAGTEST"] != nil || env["PCC_MENUDUMP"] != nil {
+                let wait = 2.0 + (Double(env["PCC_MENUDELAY"] ?? "1") ?? 1)
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { shot(0) }
             } else {
                 shot(0)
             }
@@ -229,5 +236,80 @@ enum DragTest {
                 }
             }
         }
+    }
+}
+
+// MARK: - Menu contents
+
+struct FileMenuItems: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("New Job") { model.newProject() }.keyboardShortcut("n")
+        Button("Open…") { model.openProject() }.keyboardShortcut("o")
+        OpenRecentMenu(model: model)
+        Divider()
+        Button("Import DXF / SVG…") { model.importDrawingPanel() }.keyboardShortcut("i")
+    }
+}
+
+struct OpenRecentMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        Menu("Open Recent") {
+            let jobs = model.recentJobs, drawings = model.recentDrawings
+            ForEach(Array(zip(jobs, RecentFiles.titles(jobs))), id: \.0) { url, title in
+                Button(title) { model.openAsked(url: url) }
+            }
+            if !drawings.isEmpty {
+                if !jobs.isEmpty { Divider() }
+                Text("Drawings \u{2014} imported into the current job")
+                ForEach(Array(zip(drawings, RecentFiles.titles(drawings))), id: \.0) { url, title in
+                    Button(title) { model.openAsked(url: url) }
+                }
+            }
+            if !model.recentFiles.isEmpty { Divider() }
+            Button("Clear Menu") { model.clearRecentFiles() }.disabled(model.recentFiles.isEmpty)
+        }
+    }
+}
+
+struct UndoMenuItems: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Undo") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
+        Button("Redo") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
+    }
+}
+
+struct PartMenuItems: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Nest All Parts") { model.nest() }.keyboardShortcut("k")
+        Divider()
+        Button("Rotate 90° CCW") { model.rotateSelection(by: 90) }.disabled(model.selection.isEmpty)
+        Button("Rotate 90° CW") { model.rotateSelection(by: -90) }.disabled(model.selection.isEmpty)
+        Button("Duplicate") { model.duplicateSelection() }.keyboardShortcut("d").disabled(model.selection.isEmpty)
+        Button("Select All Parts") { model.selection = Set(model.project.placements.map { $0.id }) }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+    }
+}
+
+struct ViewMenuItems: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Button("Zoom to Fit") { model.fitRequest += 1 }.keyboardShortcut("0")
+        Toggle("Show Rapids", isOn: $model.showRapids)
+        Toggle("Show Lead-ins", isOn: $model.showLeads)
+        Toggle("Edit Lead-ins", isOn: $model.editLeads).keyboardShortcut("l")
+        Toggle("Show G-code", isOn: $model.showGCode).keyboardShortcut("g", modifiers: [.command, .option])
+        Divider()
+        Button(model.simPlaying ? "Pause Simulation" : "Play Simulation") { model.simToggle() }
+            .keyboardShortcut("p", modifiers: [.command, .option])
+        Button("Stop Simulation") { model.simStop() }
     }
 }
