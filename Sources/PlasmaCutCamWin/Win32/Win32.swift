@@ -303,8 +303,17 @@ enum UI {
         nextTimer += 1
         let id = nextTimer
         timers[id] = (repeats, f)
-        SetTimer(target, id, UINT(max(1, seconds * 1000)), nil)
+        SetTimer(target, id, timerMilliseconds(seconds), nil)
         return id
+    }
+
+    /// Seconds → a whole number of milliseconds for SetTimer, rounded and kept
+    /// within 1 ms … USER_TIMER_MAXIMUM (0x7FFFFFFF) so NaN or huge values can't trap.
+    static func timerMilliseconds(_ seconds: Double) -> UINT {
+        let maxMs = Double(0x7FFF_FFFF)
+        guard seconds.isFinite else { return seconds > 0 ? UINT(maxMs) : 1 }
+        let ms = (seconds * 1000).rounded()
+        return UINT(min(max(ms, 1), maxMs))
     }
 
     static func cancel(_ id: UINT_PTR?) {

@@ -102,10 +102,12 @@ enum Dialogs {
         EmptyClipboard()
         let w = s.wide
         let bytes = w.count * MemoryLayout<WCHAR>.size
-        guard let mem = GlobalAlloc(UINT(GMEM_MOVEABLE), SIZE_T(bytes)), let p = GlobalLock(mem) else { return }
+        guard let mem = GlobalAlloc(UINT(GMEM_MOVEABLE), SIZE_T(bytes)) else { return }
+        guard let p = GlobalLock(mem) else { GlobalFree(mem); return }
         w.withUnsafeBytes { src in p.copyMemory(from: src.baseAddress!, byteCount: bytes) }
         GlobalUnlock(mem)
-        SetClipboardData(UINT(CF_UNICODETEXT), mem)
+        // The clipboard owns the memory only if SetClipboardData succeeds.
+        if SetClipboardData(UINT(CF_UNICODETEXT), mem) == nil { GlobalFree(mem) }
     }
 
     /// Opens a file or URL with its default program.
