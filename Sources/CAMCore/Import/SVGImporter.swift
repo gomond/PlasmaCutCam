@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 
 /// SVG reader: path, rect, circle, ellipse, line, polyline, polygon, groups with transforms.
 /// Units are derived from the root width/height + viewBox (defaults to 96 px per inch).
