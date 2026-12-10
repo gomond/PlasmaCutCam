@@ -13,8 +13,27 @@ var targets: [Target] = [
     .testTarget(name: "CAMCoreTests", dependencies: ["CAMCore"], swiftSettings: settings),
 ]
 
+#if os(Windows)
+// Native Win32 front end (see docs/windows-port-plan.md).
+products.insert(.executable(name: "PlasmaCutCam", targets: ["PlasmaCutCamWin"]), at: 0)
+targets.append(.target(name: "CGdiPlus", linkerSettings: [.linkedLibrary("gdiplus")]))
+targets.append(.executableTarget(
+    name: "PlasmaCutCamWin",
+    dependencies: ["CAMCore", "CGdiPlus"],
+    exclude: ["Resources"],
+    swiftSettings: settings,
+    linkerSettings: [
+        .linkedLibrary("user32"), .linkedLibrary("gdi32"), .linkedLibrary("comctl32"),
+        .linkedLibrary("comdlg32"), .linkedLibrary("shell32"), .linkedLibrary("ole32"),
+        // common controls v6 (visual styles), DPI awareness; GUI subsystem (no console window)
+        .unsafeFlags(["-Xlinker", "/MANIFEST:EMBED",
+                      "-Xlinker", "/MANIFESTINPUT:\(Context.packageDirectory)/Sources/PlasmaCutCamWin/Resources/PlasmaCutCam.manifest",
+                      "-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"]),
+    ]))
+#endif
+
 #if os(macOS)
-// The SwiftUI/AppKit app only builds on macOS. The Windows front end will be added as its own target.
+// The SwiftUI/AppKit app only builds on macOS.
 products.insert(.executable(name: "PlasmaCutCam", targets: ["PlasmaCutCam"]), at: 0)
 targets.append(.executableTarget(name: "PlasmaCutCam", dependencies: ["CAMCore"], swiftSettings: settings))
 #endif

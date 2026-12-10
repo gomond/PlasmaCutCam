@@ -1,7 +1,8 @@
 # PlasmaCutCam
 
-A native macOS (Apple Silicon) CAM program for CNC plasma tables, covering the core
+A CAM program for CNC plasma tables, native on macOS (Apple Silicon) and Windows, covering the core
 SheetCAM workflow: import a drawing → assign operations and tools → nest → simulate → post G-code.
+Both versions share the same drawing, toolpath, nesting and G-code engine (`Sources/CAMCore`).
 
 ## Build & run
 
@@ -42,13 +43,38 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 
 (Create the notary profile once with `xcrun notarytool store-credentials myprofile`.)
 
+## Windows
+
+Requires Windows 10 or 11 (64-bit), the [Swift toolchain for Windows](https://www.swift.org/install/windows/)
+(6.x) with the Visual Studio C++ build tools it needs.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1    # build\PlasmaCutCam-win + build\PlasmaCutCam-win-1.0.zip
+build\PlasmaCutCam-win\PlasmaCutCam.exe
+```
+
+The folder (and the zip) holds `PlasmaCutCam.exe`, `pcc.exe`, the Swift runtime DLLs they need, the
+Help pages (with Ctrl/Alt/Shift in place of the Mac keys), the sample drawings and a read-me. Copy the
+folder anywhere and run it; nothing needs installing. `-Version 1.1` sets the version, `-NoZip` skips
+the zip. The exe is not code-signed, so SmartScreen may warn on the first run of a downloaded copy
+(*More info → Run anyway*).
+
+Development: `swift build`, `swift test`, `swift run PlasmaCutCam` work as on the Mac.
+
+The Windows screens are a native Win32 app written in Swift (`Sources/PlasmaCutCamWin`), drawn with
+GDI+. It has the same tabs, toolbar, canvas, drawing editor, lead editing, nesting, simulation and
+G-code panel as the Mac app. Differences: shortcuts use Ctrl instead of ⌘ (Ctrl+Y redoes, Ctrl+G shows
+the G-code, Ctrl+Alt+P plays the simulation, F1 opens Help), Help opens in your web browser, and
+settings, recent files and custom posts live in `%LOCALAPPDATA%\PlasmaCutCam`.
+`docs/windows-port-plan.md` describes how the port is put together.
+
 ## Features
 
 | Area | What it does |
 |---|---|
 | Import | DXF (ASCII: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE with bulges, ELLIPSE, SPLINE, INSERT/blocks, OCS mirroring, `$INSUNITS`) and SVG (paths incl. curves/arcs, rect, circle, ellipse, polygon, groups, transforms, Inkscape layers). Loose segments are chained into contours (0.05 mm gap tolerance). Drop files onto the sheet to import. |
 | Drawing editor | Clean up and change a part's drawing without leaving the app: select (click, window, whole contour), delete, move, copy, rotate, mirror, scale, change layer; draw lines, rectangles, circles and arcs with snaps and typed coordinates; trim, join gaps, delete stray bits. Every copy on the sheet updates as you edit, with undo. |
-| Built-in help | **Help ▸ PlasmaCutCam Help** (⌘?) opens a user guide with a topic list and search; the Help menu also jumps straight to common topics. The pages are plain HTML in `Help/`, copied into the app by `scripts/build_app.sh`. |
+| Built-in help | **Help ▸ PlasmaCutCam Help** (⌘? on the Mac, F1 on Windows) opens a user guide (in the app with a topic list and search on the Mac, in your web browser on Windows); the Help menu also jumps straight to common topics. The pages are plain HTML in `Help/`, copied into the app by `scripts/build_app.sh` and `scripts/build_windows.ps1`. |
 | Units | Work in mm or inches. Per-part unit override (treat a unitless DXF as inches) and scale factor. |
 | Parts | Multiple parts per job, quantities, copies, drag to move (⌥ snaps to 1 mm), arrow-key nudge, rotate (R / ⇧R or any angle), mirror, duplicate, delete. |
 | Nesting | **True-shape nesting**: parts interlock by their real outline, small parts drop into the holes of bigger ones (and are cut before the part around them), rotation in 180°/90°/45°/15° steps, pack-left or pack-down gravity, part spacing, sheet margin, runs in the background with progress and Cancel. Rectangular (bounding-box) nesting is still available. |
@@ -174,7 +200,8 @@ is not supported by this post.
 ## Customising post processors
 
 *Job → Customise post…* writes a copy of the selected post to
-`~/Library/Application Support/PlasmaCutCam/Posts/<id>-custom.json` and shows it in Finder.
+`~/Library/Application Support/PlasmaCutCam/Posts/<id>-custom.json` (Windows:
+`%LOCALAPPDATA%\PlasmaCutCam\Posts\<id>-custom.json`) and shows it in Finder or File Explorer.
 Edit it, then press *Reload posts*. Any `*.json` post in that folder is loaded at startup.
 
 Each template is a list of lines. A line starting with `#` becomes a comment; lines that expand
@@ -221,8 +248,10 @@ plate alignment, rotary tube cutting, binary DXF, and per-contour lead settings 
 ```
 Sources/CAMCore        geometry (offset, chaining), DXF/SVG import, model, toolpaths, nesting, posts, renderer
 Sources/PlasmaCutCam   SwiftUI/AppKit Mac app
+Sources/PlasmaCutCamWin  Win32 Windows app (Swift + WinSDK, drawn with GDI+)
+Sources/CGdiPlus       C declarations for the GDI+ flat API, used by the Windows app
 Sources/pcc            command-line front end
 Tests/CAMCoreTests     unit tests
-scripts/               build_app.sh, make_dmg.sh, make_icon.swift, make_samples.py
+scripts/               build_app.sh, make_dmg.sh, make_icon.swift (Mac); build_windows.ps1, make_icon.ps1 (Windows); make_samples.py
 Samples/               test drawings
 ```
