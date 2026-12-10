@@ -95,9 +95,12 @@ if ($LASTEXITCODE -ne 0) { throw "The resource compiler failed." }
 # ---------------------------------------------------------------- compile
 Step "Compiling (release)"
 # The .res goes to the linker, so PlasmaCutCam.exe (and pcc.exe) get the icon and version details.
+# SwiftPM doesn't count the .res as an input, so remove the old exes to make it link them again;
+# otherwise a new -Version (or icon) never reaches exes whose sources haven't changed.
+$Bin = (swift build -c release --show-bin-path).Trim()
+Remove-Item (Join-Path $Bin 'PlasmaCutCam.exe'), (Join-Path $Bin 'pcc.exe') -ErrorAction SilentlyContinue
 swift build -c release -Xlinker $res
 if ($LASTEXITCODE -ne 0) { throw "swift build failed." }
-$Bin = (swift build -c release --show-bin-path).Trim()
 Copy-Item (Join-Path $Bin 'PlasmaCutCam.exe'), (Join-Path $Bin 'pcc.exe') $Out
 
 # ---------------------------------------------------------------- Swift runtime
