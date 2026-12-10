@@ -59,6 +59,14 @@ folder anywhere and run it; nothing needs installing. `-Version 1.1` sets the ve
 the zip. The exe is not code-signed, so SmartScreen may warn on the first run of a downloaded copy
 (*More info → Run anyway*).
 
+`-Installer` also builds `build\PlasmaCutCam-Setup-1.0.exe` with [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`; the script is `scripts/PlasmaCutCam.iss`). The installer
+installs just for the current user by default (no admin needed, into `%LOCALAPPDATA%\Programs`) or
+for all users (Program Files). It adds a Start menu shortcut (a desktop one is optional), opens `.pcc`
+jobs with PlasmaCutCam, lists it under *Open with* for DXF and SVG files, and adds an uninstaller in
+*Settings → Apps*. Uninstalling leaves your settings in `%LOCALAPPDATA%\PlasmaCutCam`. The setup
+program is not signed either, so SmartScreen warns the same way.
+
 Development: `swift build`, `swift test`, `swift run PlasmaCutCam` work as on the Mac.
 
 The Windows screens are a native Win32 app written in Swift (`Sources/PlasmaCutCamWin`), drawn with
@@ -252,6 +260,6 @@ Sources/PlasmaCutCamWin  Win32 Windows app (Swift + WinSDK, drawn with GDI+)
 Sources/CGdiPlus       C declarations for the GDI+ flat API, used by the Windows app
 Sources/pcc            command-line front end
 Tests/CAMCoreTests     unit tests
-scripts/               build_app.sh, make_dmg.sh, make_icon.swift (Mac); build_windows.ps1, make_icon.ps1 (Windows); make_samples.py
+scripts/               build_app.sh, make_dmg.sh, make_icon.swift (Mac); build_windows.ps1, make_icon.ps1, PlasmaCutCam.iss (Windows); make_samples.py
 Samples/               test drawings
 ```

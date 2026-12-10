@@ -57,7 +57,9 @@ form helper covers them.
    toolchain (or the SDK's `rc.exe`), and passes the `.res` to the linker in a release build. It then
    copies the Swift runtime DLLs the exes import (found with `llvm-readobj`), the Help pages with Mac
    keys swapped for Ctrl/Alt/Shift, the samples and a read-me into a portable `build/PlasmaCutCam-win`
-   folder, and zips it.
+   folder, and zips it. With `-Installer` it also runs Inno Setup on `scripts/PlasmaCutCam.iss` to make
+   `PlasmaCutCam-Setup-<version>.exe` (per-user or all-users install, Start menu shortcut, `.pcc`
+   association, *Open with* for DXF/SVG, uninstaller).
 9. **Checks.** `swift test` for CAMCore. A `PCC_SNAPSHOT` developer mode, like the Mac's, opens a file,
    drives the app and saves PNGs of the window, so the screens can be checked without clicking by hand.
    The packaged folder is also run with only System32 on PATH to prove it carries everything it needs.
