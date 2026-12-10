@@ -1,9 +1,12 @@
 # Builds the Windows version of PlasmaCutCam into build\PlasmaCutCam-win and zips it.
 # Needs the Swift toolchain for Windows (swift.org) and the Visual Studio C++ tools it uses.
-# Usage: powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 [-Version 1.0] [-NoZip]
+# -Installer also makes build\PlasmaCutCam-Setup-<version>.exe, which needs Inno Setup 6
+# (winget install JRSoftware.InnoSetup).
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 [-Version 1.0] [-NoZip] [-Installer]
 param(
     [string]$Version = "1.0",
-    [switch]$NoZip
+    [switch]$NoZip,
+    [switch]$Installer
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -21,7 +24,23 @@ function Find-Tool($name) {
     return $null
 }
 
+function Find-Iscc {
+    $c = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    foreach ($dir in "$env:LOCALAPPDATA\Programs", ${env:ProgramFiles(x86)}, $env:ProgramFiles) {
+        if (-not $dir) { continue }
+        $p = Join-Path $dir 'Inno Setup 6\ISCC.exe'
+        if (Test-Path $p) { return $p }
+    }
+    return $null
+}
+
 if (-not (Get-Command swift -ErrorAction SilentlyContinue)) { throw "swift isn't on PATH. Install the Swift toolchain for Windows first." }
+# Check before the long build, not after it.
+if ($Installer) {
+    $iscc = Find-Iscc
+    if (-not $iscc) { throw "-Installer needs Inno Setup 6 (ISCC.exe). Install it with: winget install JRSoftware.InnoSetup" }
+}
 Remove-Item -Recurse -Force $Out, $Work -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Out, $Work | Out-Null
 
@@ -181,6 +200,17 @@ if (-not $NoZip) {
     Remove-Item $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path $Out -DestinationPath $zip
     Write-Host "Built $zip"
+}
+
+# ---------------------------------------------------------------- installer
+if ($Installer) {
+    Step "Installer (Inno Setup)"
+    $setup = Join-Path $Root "build\PlasmaCutCam-Setup-$Version.exe"
+    Remove-Item $setup -ErrorAction SilentlyContinue
+    & $iscc /Q "/DAppVersion=$Version" "/DSourceDir=$Out" "/DOutputDir=$(Join-Path $Root 'build')" `
+        "/DIconFile=$(Join-Path $Work 'PlasmaCutCam.ico')" (Join-Path $PSScriptRoot 'PlasmaCutCam.iss')
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) { throw "Inno Setup failed." }
+    Write-Host "Built $setup"
 }
 Remove-Item -Recurse -Force $Work
 Write-Host "Built $Out"
