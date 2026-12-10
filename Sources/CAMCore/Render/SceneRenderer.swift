@@ -1,4 +1,5 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
 
 /// Draws sheet, parts and toolpaths into a CGContext. Shared by the app canvas and the CLI preview.
@@ -270,3 +271,4 @@ public struct SceneRenderer {
         return Affine(a: s, b: 0, c: 0, d: s, tx: ox, ty: oy)
     }
 }
+#endif
