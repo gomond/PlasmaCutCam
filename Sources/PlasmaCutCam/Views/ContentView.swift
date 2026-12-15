@@ -92,7 +92,7 @@ struct ContentView: View {
     var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
             Button { model.importDrawingPanel() } label: { Label("Import", systemImage: "square.and.arrow.down") }
-                .help("Import DXF / SVG (⌘I)")
+                .help("Import DXF, SVG or SolidCraft (⌘I)")
         }
         ToolbarItemGroup {
             Button { model.nest() } label: { Label("Nest", systemImage: "square.grid.3x2") }

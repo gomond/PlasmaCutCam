@@ -9,14 +9,14 @@
 <main>
 <div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
 <h1>Importing drawings</h1>
-<p class="lead">Bring DXF and SVG drawings into the job, and make sure they come in at the right size.</p>
+<p class="lead">Bring DXF and SVG drawings and SolidCraft designs into the job, and make sure they come in at the right size.</p>
 
 <h2>Ways to import</h2>
 <ul>
-  <li><span class="ui">File ▸ Import DXF / SVG…</span> (<kbd>⌘I</kbd>), or the <span class="ui">Import</span> button in the toolbar or the <span class="ui">Parts</span> tab.</li>
+  <li><span class="ui">File ▸ Import Drawing…</span> (<kbd>⌘I</kbd>), or the <span class="ui">Import</span> button in the toolbar or the <span class="ui">Parts</span> tab.</li>
   <li>Drag one or more files from the Finder onto the sheet.</li>
   <li><span class="ui">File ▸ Open Recent</span>: the drawings section re-imports a drawing you used before.</li>
-  <li>Open a DXF or SVG with PlasmaCutCam from the Finder (right-click ▸ Open With).</li>
+  <li>Open a DXF, SVG or SolidCraft design with PlasmaCutCam from the Finder (right-click ▸ Open With).</li>
 </ul>
 <p>Each drawing becomes a <strong>part</strong>, listed in the <span class="ui">Parts</span> tab with its size,
 number of contours and layers.</p>
@@ -29,9 +29,28 @@ number of contours and layers.</p>
     Other entities, such as text and dimensions, are skipped, and the import message says how many.</td></tr>
   <tr><td>SVG</td><td>Paths (including curves and arcs), rect, circle, ellipse, line, polyline, polygon,
     groups and transforms. Inkscape layers become layers.</td></tr>
+  <tr><td>SolidCraft design (.sc)</td><td>Each body becomes its own part. See below.</td></tr>
 </table>
 <p>Binary DXF files can't be read: save the drawing as an ASCII DXF from your CAD program.
 Curves (splines, ellipses, SVG curves) are turned into fine arcs and lines.</p>
+
+<h2>SolidCraft designs</h2>
+<p>A SolidCraft design holds the steps that build the model, not its outlines, so PlasmaCutCam asks
+SolidCraft to rebuild it. SolidCraft must be installed in <span class="ui">Applications</span>; it does not
+need to be open. The import takes a second or more for a large design.</p>
+<ul>
+  <li><strong>Each body becomes a part</strong>, named after the file and the body
+    (<span class="ui">Ball Turner – Base</span>). A design with one body gives one part, named after the file.</li>
+  <li><strong>A sheet-metal body</strong> comes in as its flat pattern, the outline and holes of the blank before bending.</li>
+  <li><strong>Any other body</strong> comes in as the outline of its largest flat face, holes included, at 1:1 in millimetres.
+    The import message names the face and the body's thickness. A face on the underside is turned over so the part
+    is the right way round.</li>
+  <li><strong>Bodies that are not flat plates</strong> (bolts, motors, welded frames, machined blocks with steps)
+    are left out, and the import message lists them. If none of the bodies is a plate, they are all imported.</li>
+  <li>A body thicker than 50&nbsp;mm is imported with a warning; remove it in the <span class="ui">Parts</span> tab
+    if it is not meant to be cut.</li>
+</ul>
+<p>To cut a different face, or part of a body, export a face or sketch as DXF from SolidCraft and import that instead.</p>
 
 <h2>Getting the size right</h2>
 <p>After importing, check the <span class="ui">Size</span> in the <span class="ui">Parts</span> tab.</p>

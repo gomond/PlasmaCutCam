@@ -281,7 +281,7 @@ struct FileMenuItems: View {
         Button("Open…") { model.openProject() }.keyboardShortcut("o")
         OpenRecentMenu(model: model)
         Divider()
-        Button("Import DXF / SVG…") { model.importDrawingPanel() }.keyboardShortcut("i")
+        Button("Import Drawing…") { model.importDrawingPanel() }.keyboardShortcut("i")
     }
 }
 

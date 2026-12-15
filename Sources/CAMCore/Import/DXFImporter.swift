@@ -29,7 +29,28 @@ public enum Importer {
         switch ext {
         case "dxf": return try DXFImporter.importData(data, chainTolerance: chainTolerance)
         case "svg": return try SVGImporter.importData(data, chainTolerance: chainTolerance)
-        default: throw ImportError.unsupported("Unsupported file type .\(ext) – use DXF or SVG.")
+        case "sc", "solidcraft":
+            var parts = try SolidCraftImporter.importFile(url, chainTolerance: chainTolerance)
+            if parts.count > 1 { parts[0].result.warnings.append("Only body \(parts[0].body) of \(parts.count) was imported.") }
+            return parts[0].result
+        default: throw ImportError.unsupported("Unsupported file type .\(ext) – use DXF, SVG or a SolidCraft design (.sc).")
+        }
+    }
+
+    /// File extensions that can be imported as drawings.
+    public static let extensions: Set<String> = ["dxf", "svg", "sc", "solidcraft"]
+
+    /// Imports a file as one or more parts: a SolidCraft design gives one part per body,
+    /// named "<file> – <body>" when there are several; DXF and SVG give one part named after the file.
+    public static func importParts(_ url: URL, chainTolerance: Double = 0.05) throws -> [(name: String, result: ImportResult)] {
+        let base = url.deletingPathExtension().lastPathComponent
+        switch url.pathExtension.lowercased() {
+        case "sc", "solidcraft":
+            let parts = try SolidCraftImporter.importFile(url, chainTolerance: chainTolerance)
+            if parts.count == 1 { return [(base, parts[0].result)] }
+            return parts.map { ("\(base) \u{2013} \($0.body)", $0.result) }
+        default:
+            return [(base, try importFile(url, chainTolerance: chainTolerance))]
         }
     }
 

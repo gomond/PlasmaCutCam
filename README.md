@@ -46,7 +46,7 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 
 | Area | What it does |
 |---|---|
-| Import | DXF (ASCII: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE with bulges, ELLIPSE, SPLINE, INSERT/blocks, OCS mirroring, `$INSUNITS`) and SVG (paths incl. curves/arcs, rect, circle, ellipse, polygon, groups, transforms, Inkscape layers). Loose segments are chained into contours (0.05 mm gap tolerance). Drop files onto the sheet to import. |
+| Import | DXF (ASCII: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE with bulges, ELLIPSE, SPLINE, INSERT/blocks, OCS mirroring, `$INSUNITS`) and SVG (paths incl. curves/arcs, rect, circle, ellipse, polygon, groups, transforms, Inkscape layers). Loose segments are chained into contours (0.05 mm gap tolerance). SolidCraft designs (`.sc`): each body becomes a part, via SolidCraft's `solidcraft-cli` (SolidCraft must be installed): sheet metal as its flat pattern, other plates as their largest flat face; bodies that are not plates are skipped. Drop files onto the sheet to import. |
 | Drawing editor | Clean up and change a part's drawing without leaving the app: select (click, window, whole contour), delete, move, copy, rotate, mirror, scale, change layer; draw lines, rectangles, circles and arcs with snaps and typed coordinates; trim, join gaps, delete stray bits. Every copy on the sheet updates as you edit, with undo. |
 | Built-in help | **Help ▸ PlasmaCutCam Help** (⌘?) opens a user guide with a topic list and search; the Help menu also jumps straight to common topics. The pages are plain HTML in `Help/`, copied into the app by `scripts/build_app.sh`. |
 | Units | Work in mm or inches. Per-part unit override (treat a unitless DXF as inches) and scale factor. |
@@ -63,7 +63,7 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 
 ## Using it
 
-1. **Parts** tab → *Import DXF / SVG…* (⌘I). Check the size; change *Drawing units* if it came in at the wrong scale. Set quantities and press **Nest** (⌘K), or drag parts by hand.
+1. **Parts** tab → *Import Drawing…* (⌘I). Check the size; change *Drawing units* if it came in at the wrong scale. Set quantities and press **Nest** (⌘K), or drag parts by hand.
 2. **Tools** tab → enter your cut chart values (the defaults are only examples — use your torch maker's chart).
 3. **Operations** tab → the default *Cut parts* operation cuts everything. Add marking / center-punch operations as needed and restrict them to layers.
 4. **Job** tab → sheet size, material, units, post processor, safe Z, touch-off settings.
@@ -219,7 +219,7 @@ plate alignment, rotary tube cutting, binary DXF, and per-contour lead settings 
 ## Project layout
 
 ```
-Sources/CAMCore        geometry (offset, chaining), DXF/SVG import, model, toolpaths, nesting, posts, renderer
+Sources/CAMCore        geometry (offset, chaining), DXF/SVG/SolidCraft import, model, toolpaths, nesting, posts, renderer
 Sources/PlasmaCutCam   SwiftUI/AppKit Mac app
 Sources/pcc            command-line front end
 Tests/CAMCoreTests     unit tests
