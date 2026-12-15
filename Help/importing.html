@@ -29,12 +29,12 @@ number of contours and layers.</p>
     Other entities, such as text and dimensions, are skipped, and the import message says how many.</td></tr>
   <tr><td>SVG</td><td>Paths (including curves and arcs), rect, circle, ellipse, line, polyline, polygon,
     groups and transforms. Inkscape layers become layers.</td></tr>
-  <tr><td>SolidCraft design (.sc)</td><td>Each body becomes its own part. See below.</td></tr>
+  <tr><td>SolidCraft design (.sc)</td><td>Mac only. Each body becomes its own part. See below.</td></tr>
 </table>
 <p>Binary DXF files can't be read: save the drawing as an ASCII DXF from your CAD program.
 Curves (splines, ellipses, SVG curves) are turned into fine arcs and lines.</p>
 
-<h2>SolidCraft designs</h2>
+<h2>SolidCraft designs (Mac only)</h2>
 <p>A SolidCraft design holds the steps that build the model, not its outlines, so PlasmaCutCam asks
 SolidCraft to rebuild it. SolidCraft must be installed in <span class="ui">Applications</span>; it does not
 need to be open. The import takes a second or more for a large design.</p>

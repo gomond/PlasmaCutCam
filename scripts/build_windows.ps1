@@ -143,6 +143,7 @@ $swaps = [ordered]@{
     "$shift${cmd}Z" = 'Ctrl+Y'
     "$opt${cmd}G" = 'Ctrl+G'
     "$opt${cmd}P" = 'Ctrl+Alt+P'
+    "$opt${cmd}D" = 'Ctrl+Alt+D'
     "${cmd}?" = 'F1'
     # the rest map one to one
     "$shift$cmd" = 'Ctrl+Shift+'
