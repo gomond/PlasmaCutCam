@@ -4,7 +4,7 @@ import CAMCore
 
 /// Developer aid, like the Mac's: PCC_SNAPSHOT=C:\path\prefix PCC_OPEN=file.dxf makes the app open a
 /// file, drive itself and write PNGs of its window (and a log, prefix.log), then quit. Options:
-/// PCC_QTY=a,b  PCC_NEST=1  PCC_SIM=1  PCC_GCODE=1  PCC_GCODE_OUT=file.nc  PCC_EDIT=1  PCC_LEADDEMO=1  PCC_TABS=Parts,Job
+/// PCC_QTY=a,b  PCC_NEST=1  PCC_SIM=1  PCC_GCODE=1  PCC_DIMS=1  PCC_GCODE_OUT=file.nc  PCC_EDIT=1  PCC_LEADDEMO=1  PCC_TABS=Parts,Job
 /// PCC_DRAGTEST=1 (drags on the sheet with mouse messages)  PCC_SKETCHTEST=1 (draws in the editor).
 enum DebugSnapshot {
     static var prefix = ""
@@ -45,6 +45,7 @@ enum DebugSnapshot {
             }
             if env["PCC_EDIT"] != nil, let pl = model.project.placements.first { model.beginEditing(pl.drawingID) }
             if env["PCC_GCODE"] != nil { model.showGCode = true }
+            if env["PCC_DIMS"] != nil { model.showDimensions = true }
             if env["PCC_LEADDEMO"] != nil { model.editLeads = true }
             var tabs = SidebarTab.allCases
             if let t = env["PCC_TABS"] { tabs = t.split(separator: ",").compactMap { SidebarTab(rawValue: String($0)) } }

@@ -38,12 +38,19 @@ final class GdiCanvas: Canvas2D {
     private var dash: [Double] = []
     private var current: Vec2?
     private var figureStart: Vec2?
+    private let heightPx: Int
+    private let scale: Double
+    /// Fonts for text, by size in points, made on first use.
+    private var family: OpaquePointer?
+    private var fonts: [Double: OpaquePointer] = [:]
 
     /// `hdc` is `heightPx` pixels high; `scale` = pixels per point.
     init(hdc: HDC, heightPx: Int, scale: Double) {
         var gr: OpaquePointer?
         GdipCreateFromHDC(UnsafeMutableRawPointer(hdc), &gr)
         g = gr!
+        self.heightPx = heightPx
+        self.scale = scale
         GdipSetSmoothingMode(g, 4)          // anti-alias
         GdipSetPixelOffsetMode(g, 4)        // half-pixel offset: crisper lines
         // world (points, y up) → device (pixels, y down): flip, then scale
@@ -59,6 +66,8 @@ final class GdiCanvas: Canvas2D {
     }
 
     deinit {
+        for f in fonts.values { GdipDeleteFont(f) }
+        if let family { GdipDeleteFontFamily(family) }
         GdipDeletePath(path)
         GdipDeleteBrush(brush)
         GdipDeletePen(pen)
@@ -133,6 +142,63 @@ final class GdiCanvas: Canvas2D {
     func stroke(_ r: Rect) { GdipDrawRectangle(g, pen, Float(r.minX), Float(r.minY), Float(r.width), Float(r.height)) }
     func fillEllipse(in r: Rect) { GdipFillEllipse(g, brush, Float(r.minX), Float(r.minY), Float(r.width), Float(r.height)) }
     func strokeEllipse(in r: Rect) { GdipDrawEllipse(g, pen, Float(r.minX), Float(r.minY), Float(r.width), Float(r.height)) }
+
+    // Text is drawn in device pixels with the world transform reset: under the y-up transform it would be upside down.
+
+    private func font(_ size: Double) -> OpaquePointer? {
+        if let f = fonts[size] { return f }
+        if family == nil {
+            var fam: OpaquePointer?
+            if withWide("Segoe UI", { GdipCreateFontFamilyFromName($0, nil, &fam) }) != 0 {
+                _ = withWide("Arial", { GdipCreateFontFamilyFromName($0, nil, &fam) })
+            }
+            family = fam
+        }
+        guard let family else { return nil }
+        var f: OpaquePointer?
+        GdipCreateFont(family, Float(size * scale), 0, 2, &f)   // regular, UnitPixel
+        if let f { fonts[size] = f }
+        return f
+    }
+
+    /// Text size in pixels.
+    private func measure(_ s: String, _ font: OpaquePointer) -> (w: Double, h: Double) {
+        var fmt: OpaquePointer?
+        GdipStringFormatGetGenericTypographic(&fmt)
+        var layout = PccRectF(X: 0, Y: 0, Width: 100_000, Height: 100_000)
+        var box = PccRectF(X: 0, Y: 0, Width: 0, Height: 0)
+        let w = s.wide
+        _ = w.withUnsafeBufferPointer {
+            GdipMeasureString(g, $0.baseAddress, Int32(s.utf16.count), font, &layout, fmt, &box, nil, nil)
+        }
+        return (Double(box.Width), Double(box.Height))
+    }
+
+    func textSize(_ s: String, size: Double) -> Vec2 {
+        guard let f = font(size) else { return Vec2(Double(s.count) * size * 0.55, size * 1.2) }
+        let m = measure(s, f)
+        return Vec2(m.w / scale, m.h / scale)
+    }
+
+    func drawText(_ s: String, centeredAt p: Vec2, size: Double, color: RGBA) {
+        guard let f = font(size) else { return }
+        let m = measure(s, f)
+        // point (y up) to device pixel (y down)
+        let cx = p.x * scale, cy = Double(heightPx) - p.y * scale
+        var state: UInt32 = 0
+        GdipSaveGraphics(g, &state)
+        GdipResetWorldTransform(g)
+        GdipSetTextRenderingHint(g, 4)   // anti-aliased
+        var fmt: OpaquePointer?
+        GdipStringFormatGetGenericTypographic(&fmt)
+        var r = PccRectF(X: Float(cx - m.w / 2), Y: Float(cy - m.h / 2), Width: Float(m.w + 1), Height: Float(m.h + 1))
+        var tb: OpaquePointer?
+        GdipCreateSolidFill(GdiPlus.argb(color), &tb)
+        let w = s.wide
+        _ = w.withUnsafeBufferPointer { GdipDrawString(g, $0.baseAddress, Int32(s.utf16.count), f, &r, fmt, tb) }
+        if let tb { GdipDeleteBrush(tb) }
+        GdipRestoreGraphics(g, state)
+    }
 }
 
 /// Paints a window through an off-screen bitmap (no flicker). `draw` gets a canvas in points,

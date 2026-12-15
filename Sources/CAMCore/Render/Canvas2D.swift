@@ -28,6 +28,10 @@ public protocol Canvas2D {
     func stroke(_ r: Rect)
     func fillEllipse(in r: Rect)
     func strokeEllipse(in r: Rect)
+    /// Width and height of one line of text in the UI font, `size` points high.
+    func textSize(_ s: String, size: Double) -> Vec2
+    /// Draws one line of upright text in the UI font, its box centred on `p`.
+    func drawText(_ s: String, centeredAt p: Vec2, size: Double, color: RGBA)
 }
 
 public extension Canvas2D {
@@ -36,6 +40,7 @@ public extension Canvas2D {
 
 #if canImport(CoreGraphics)
 import CoreGraphics
+import CoreText
 
 /// `Canvas2D` on a CoreGraphics context (the Mac app and `pcc --png`).
 public struct CGCanvas: Canvas2D {
@@ -63,5 +68,31 @@ public struct CGCanvas: Canvas2D {
     public func stroke(_ r: Rect) { ctx.stroke(rect(r)) }
     public func fillEllipse(in r: Rect) { ctx.fillEllipse(in: rect(r)) }
     public func strokeEllipse(in r: Rect) { ctx.strokeEllipse(in: rect(r)) }
+
+    private func ctLine(_ s: String, size: Double, color: RGBA) -> CTLine {
+        let font = CTFontCreateUIFontForLanguage(.system, CGFloat(size), nil) ?? CTFontCreateWithName("Helvetica" as CFString, CGFloat(size), nil)
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): cg(color),
+        ]
+        return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
+    }
+
+    public func textSize(_ s: String, size: Double) -> Vec2 {
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+        let w = CTLineGetTypographicBounds(ctLine(s, size: size, color: RGBA(0, 0, 0)), &ascent, &descent, nil)
+        return Vec2(w, Double(ascent + descent))
+    }
+
+    public func drawText(_ s: String, centeredAt p: Vec2, size: Double, color: RGBA) {
+        let line = ctLine(s, size: size, color: color)
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+        let w = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
+        ctx.saveGState()
+        ctx.textMatrix = .identity
+        ctx.textPosition = CGPoint(x: p.x - w / 2, y: p.y - Double(ascent - descent) / 2)
+        CTLineDraw(line, ctx)
+        ctx.restoreGState()
+    }
 }
 #endif

@@ -8,14 +8,14 @@ struct PartsPanel: View {
         Form {
             Section {
                 HStack {
-                    Button { model.importDrawingPanel() } label: { Label("Import DXF / SVG…", systemImage: "square.and.arrow.down") }
+                    Button { model.importDrawingPanel() } label: { Label("Import Drawing…", systemImage: "square.and.arrow.down") }
                     Spacer()
                     Button { model.nest() } label: { Label("Nest", systemImage: "square.grid.3x2") }
                         .disabled(model.project.drawings.isEmpty || model.nestProgress != nil)
                         .help("Lay out all parts (quantity of each) on the sheet")
                 }
                 if model.project.drawings.isEmpty {
-                    Text("Import a DXF or SVG drawing, or drop files onto the sheet.")
+                    Text("Import a DXF or SVG drawing or a SolidCraft design, or drop files onto the sheet.")
                         .foregroundStyle(.secondary)
                 }
             }

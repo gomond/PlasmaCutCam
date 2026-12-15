@@ -92,7 +92,7 @@ struct ContentView: View {
     var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
             Button { model.importDrawingPanel() } label: { Label("Import", systemImage: "square.and.arrow.down") }
-                .help("Import DXF / SVG (⌘I)")
+                .help("Import DXF, SVG or SolidCraft (⌘I)")
         }
         ToolbarItemGroup {
             Button { model.nest() } label: { Label("Nest", systemImage: "square.grid.3x2") }
@@ -110,6 +110,8 @@ struct ContentView: View {
                 .help("Show rapid moves")
             Toggle(isOn: $model.showLeads) { Label("Leads", systemImage: "arrow.turn.down.right") }
                 .help("Show lead-ins / lead-outs")
+            Toggle(isOn: $model.showDimensions) { Label("Dimensions", systemImage: "ruler") }
+                .help("Show dimensions of the parts, or of the selected parts (⌥⌘D). Only shown, never saved or cut.")
             Toggle(isOn: $model.showGCode) { Label("G-code", systemImage: "doc.plaintext") }
                 .help("Show G-code")
             Button { model.exportGCode() } label: { Label("Post G-code", systemImage: "square.and.arrow.up") }
