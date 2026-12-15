@@ -284,7 +284,7 @@ final class AppModel {
 
     func open(url: URL) {
         let ext = url.pathExtension.lowercased()
-        if ext == "dxf" || ext == "svg" { importDrawing(url: url); return }
+        if Importer.extensions.contains(ext) { importDrawing(url: url); return }
         do {
             let p = try Project.decode(Data(contentsOf: url))
             simStop()
@@ -350,33 +350,61 @@ final class AppModel {
     func importDrawingPanel() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "dxf") ?? .data, .svg]
+            + ["sc", "solidcraft"].compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         for url in panel.urls { importDrawing(url: url) }
     }
 
     func importDrawing(url: URL) {
+        let ext = url.pathExtension.lowercased()
+        if ext == "sc" || ext == "solidcraft" {
+            // SolidCraft rebuilds the design first, which takes a moment: do it off the main thread.
+            message = "Rebuilding \(url.lastPathComponent) in SolidCraft\u{2026}"
+            Task.detached {
+                let result = Result { try Importer.importParts(url) }
+                await MainActor.run { self.finishImport(url: url, result) }
+            }
+            return
+        }
+        finishImport(url: url, Result { try Importer.importParts(url) })
+    }
+
+    private func finishImport(url: URL, _ result: Result<[(name: String, result: ImportResult)], Error>) {
         do {
-            let res = try Importer.importFile(url)
-            let d = Drawing(name: url.deletingPathExtension().lastPathComponent, contours: res.contours)
+            let parts = try result.get()
             breakUndoCoalescing()
             var p = project
-            if p.drawings.isEmpty && p.name == "Untitled" { p.name = d.name }
-            p.add(d)
+            var added: [Drawing] = []
+            for part in parts {
+                let d = Drawing(name: part.name, contours: part.result.contours)
+                if p.drawings.isEmpty && p.name == "Untitled" { p.name = url.deletingPathExtension().lastPathComponent }
+                p.add(d)
+                added.append(d)
+            }
             project = p
-            selectedDrawing = d.id
-            if let pl = project.placements.last { selection = [pl.id] }
-            var info = "Imported \(d.name): \(fmtLen(d.bounds.width)) × \(fmtLen(d.bounds.height)) \(project.units.label), \(d.contours.count) contours (\(res.unitsNote))."
-            if !res.warnings.isEmpty { info += " " + res.warnings.joined(separator: " ") }
-            message = info
+            guard let last = added.last else { return }
+            selectedDrawing = last.id
+            let ids = Set(added.map(\.id))
+            selection = Set(project.placements.filter { ids.contains($0.drawingID) }.map(\.id))
+            var lines: [String] = []
+            for (d, part) in zip(added, parts) {
+                var info = "Imported \(d.name): \(fmtLen(d.bounds.width)) × \(fmtLen(d.bounds.height)) \(project.units.label), \(d.contours.count) contours (\(part.result.unitsNote))."
+                if !part.result.warnings.isEmpty { info += " " + part.result.warnings.joined(separator: " ") }
+                lines.append(info)
+            }
+            message = lines.joined(separator: " ")
             tab = .parts
             // Zoom to what was just imported (several files imported together: all of them).
             var r = Rect.empty
-            for pl in project.placements where pl.drawingID == d.id { r = r.union(pl.placedBounds(for: d.bounds)) }
+            for d in added {
+                for pl in project.placements where pl.drawingID == d.id { r = r.union(pl.placedBounds(for: d.bounds)) }
+            }
             if !r.isEmpty { pendingFitRect = pendingFitRect.map { $0.union(r) } ?? r }
             fitRequest += 1
             recentFiles = recents.add(url)
         } catch {
+            if message?.hasPrefix("Rebuilding") == true { message = nil }
             alert("Import failed", error.localizedDescription)
         }
     }

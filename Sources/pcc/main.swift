@@ -4,12 +4,12 @@ import ImageIO
 import UniformTypeIdentifiers
 import CAMCore
 
-// Command line front end: pcc <drawing.dxf|svg> [options]
+// Command line front end: pcc <drawing.dxf|svg|sc> [options]
 // Useful for batch posting and for testing the CAM core without the GUI.
 
 func usage() -> Never {
     print("""
-    usage: pcc <file.dxf|file.svg>[=qty] ... [options]
+    usage: pcc <file.dxf|file.svg|design.sc>[=qty] ... [options]
            pcc <project.pcc> [options]
       --post <id>         post processor (\(PostLibrary.all().map { $0.id }.joined(separator: ", ")))
       --kerf <mm>         kerf width of the cutting tool
@@ -63,13 +63,13 @@ do {
                 path = String(spec[..<eq]); qty = n
             }
             let u = URL(fileURLWithPath: path)
-            let res = try Importer.importFile(u)
-            for w in res.warnings { log("import: \(w)") }
-            log("\(u.lastPathComponent): \(res.unitsNote)")
-            let name = u.deletingPathExtension().lastPathComponent
-            if project.drawings.isEmpty { project.name = name }
-            project.add(Drawing(name: name, contours: res.contours, scale: Double(opts["--scale"] ?? "1") ?? 1,
-                                quantity: qty))
+            for (name, res) in try Importer.importParts(u) {
+                for w in res.warnings { log("import: \(w)") }
+                log("\(name): \(res.unitsNote)")
+                if project.drawings.isEmpty { project.name = u.deletingPathExtension().lastPathComponent }
+                project.add(Drawing(name: name, contours: res.contours, scale: Double(opts["--scale"] ?? "1") ?? 1,
+                                    quantity: qty))
+            }
         }
         if let sheet = opts["--sheet"] {
             let p = sheet.lowercased().split(separator: "x").compactMap { Double($0) }

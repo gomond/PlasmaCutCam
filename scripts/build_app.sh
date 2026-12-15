@@ -69,6 +69,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>CFBundleTypeExtensions</key><array><string>svg</string></array>
       <key>LSHandlerRank</key><string>Alternate</string>
     </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>SolidCraft Design</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>CFBundleTypeExtensions</key><array><string>sc</string><string>solidcraft</string></array>
+      <key>LSHandlerRank</key><string>Alternate</string>
+    </dict>
   </array>
 </dict>
 </plist>
