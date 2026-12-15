@@ -27,6 +27,7 @@ func usage() -> Never {
       --inch              output G-code in inches
       -o <file>           G-code output file (default: stdout)
       --png <file>        render a preview image of the toolpaths
+      --dims              show part dimensions in the --png image
       --save <file.pcc>   save the project
     """)
     exit(2)
@@ -41,7 +42,7 @@ var opts: [String: String] = [:]
 var flags: Set<String> = []
 while !args.isEmpty {
     let a = args.removeFirst()
-    if a == "--inch" || a == "--no-holes" { flags.insert(a); continue }
+    if a == "--inch" || a == "--no-holes" || a == "--dims" { flags.insert(a); continue }
     guard !args.isEmpty else { usage() }
     opts[a] = args.removeFirst()
 }
@@ -128,6 +129,7 @@ if let png = opts["--png"] {
     let view = SceneRenderer.fit(bb, in: size)
     var o = SceneRenderer.Options()
     o.dark = false
+    o.showDimensions = flags.contains("--dims")
     let r = SceneRenderer(project: project, toolpath: tp, view: view, options: o)
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,

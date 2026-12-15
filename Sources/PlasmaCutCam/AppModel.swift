@@ -86,6 +86,8 @@ final class AppModel {
     var showGCode = false
     var showRapids = true
     var showLeads = true
+    /// Dimensions over the parts, to check sizes. A view setting only: not part of the job file.
+    var showDimensions = false
     var showParts = true
     var fitRequest = 0
     /// Canvas mode for moving lead-ins and pierce points.

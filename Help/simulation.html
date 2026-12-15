@@ -30,7 +30,21 @@ and that holes are cut before the part around them.</p>
   <li>Red dots: pierce points. A ring around one means it has been moved.</li>
   <li><span class="ui">Rapids</span> (toolbar or <span class="ui">View ▸ Show Rapids</span>): the dashed moves between cuts.</li>
   <li><span class="ui">Leads</span> (toolbar or <span class="ui">View ▸ Show Lead-ins</span>): lead-ins and lead-outs.</li>
+  <li><span class="ui">Dimensions</span> (toolbar or <span class="ui">View ▸ Show Dimensions</span>, <kbd>⌥⌘D</kbd>): see below.</li>
 </ul>
+
+<h2>Checking sizes with dimensions</h2>
+<p>Turn on <span class="ui">Dimensions</span> to check a part before cutting it. Each part shows:</p>
+<ul>
+  <li>its overall width (below it) and height (beside it), measured along the part's own edges, so a
+    rotated part still shows its true size;</li>
+  <li>the diameter of every round hole (<span class="ui">⌀8.5</span>);</li>
+  <li>the width × height of any other cut-out, such as a slot.</li>
+</ul>
+<p>Sizes are the drawing's size, including any scale factor, in the job's units. They are not the kerf-compensated path.
+When parts are selected, only those are dimensioned, which keeps a full sheet readable.</p>
+<p>Dimensions are only shown on screen: they are not saved in the job, not cut and not written to the G-code.
+They stay on or off for the whole session, whichever job is open.</p>
 
 <h2>Estimates and warnings</h2>
 <p>The status bar shows the number of pierces, the cut length and the estimated time. If anything needs checking,

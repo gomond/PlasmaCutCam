@@ -59,6 +59,7 @@ DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=mypro
 | Estimates | Pierce count, cut length, rapid length, run time. Warnings for open contours, features too small for the kerf, parts off the sheet. |
 | Posts | **MASSO with MASSO DTHC (default)**, Mach3/Mach4 THC (G31 touch-off), generic RS-274 fixed Z, LinuxCNC QtPlasmaC, GRBL/FluidNC (no Z). Editable JSON templates. |
 | Files | Jobs saved as `.pcc` (JSON). Undo/redo. |
+| Dimensions | *View ▸ Show Dimensions* (⌥⌘D) overlays each part's overall width and height, hole diameters and cut-out sizes to check a drawing before cutting. View only: never saved, cut or posted. `pcc --png out.png --dims` draws them in the preview. |
 | CLI | `build/pcc drawing.dxf --qty 10 --post qtplasmac -o out.ngc --png preview.png`; several drawings with their own quantities: `build/pcc ring.dxf=4 washer.dxf=30 --sheet 1220x800 --rotate 45 -o job.nc` (run `build/pcc` alone for all options) |
 
 ## Using it
