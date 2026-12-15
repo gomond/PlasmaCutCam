@@ -36,7 +36,7 @@ final class CanvasNSView: NSView {
             _ = model.selection
             _ = model.simTime
             _ = model.simActive
-            _ = (model.showRapids, model.showLeads, model.showParts, model.editLeads)
+            _ = (model.showRapids, model.showLeads, model.showParts, model.editLeads, model.showDimensions)
             _ = model.fitRequest
         } onChange: { [weak self] in
             DispatchQueue.main.async {
@@ -110,6 +110,7 @@ final class CanvasNSView: NSView {
         o.selected = model.selection
         o.showRapids = model.showRapids
         o.showLeads = model.showLeads
+        o.showDimensions = model.showDimensions
         o.showParts = model.showParts
         o.editLeads = model.editLeads
         if let s = model.simState() {
