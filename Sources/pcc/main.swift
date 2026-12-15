@@ -6,12 +6,12 @@ import UniformTypeIdentifiers
 #endif
 import CAMCore
 
-// Command line front end: pcc <drawing.dxf|svg> [options]
+// Command line front end: pcc <drawing.dxf|svg|sc> [options]
 // Useful for batch posting and for testing the CAM core without the GUI.
 
 func usage() -> Never {
     print("""
-    usage: pcc <file.dxf|file.svg>[=qty] ... [options]
+    usage: pcc <file.dxf|file.svg|design.sc>[=qty] ... [options]
            pcc <project.pcc> [options]
       --post <id>         post processor (\(PostLibrary.all().map { $0.id }.joined(separator: ", ")))
       --kerf <mm>         kerf width of the cutting tool
@@ -29,6 +29,7 @@ func usage() -> Never {
       --inch              output G-code in inches
       -o <file>           G-code output file (default: stdout)
       --png <file>        render a preview image of the toolpaths
+      --dims              show part dimensions in the --png image
       --save <file.pcc>   save the project
     """)
     exit(2)
@@ -43,7 +44,7 @@ var opts: [String: String] = [:]
 var flags: Set<String> = []
 while !args.isEmpty {
     let a = args.removeFirst()
-    if a == "--inch" || a == "--no-holes" { flags.insert(a); continue }
+    if a == "--inch" || a == "--no-holes" || a == "--dims" { flags.insert(a); continue }
     guard !args.isEmpty else { usage() }
     opts[a] = args.removeFirst()
 }
@@ -65,13 +66,13 @@ do {
                 path = String(spec[..<eq]); qty = n
             }
             let u = URL(fileURLWithPath: path)
-            let res = try Importer.importFile(u)
-            for w in res.warnings { log("import: \(w)") }
-            log("\(u.lastPathComponent): \(res.unitsNote)")
-            let name = u.deletingPathExtension().lastPathComponent
-            if project.drawings.isEmpty { project.name = name }
-            project.add(Drawing(name: name, contours: res.contours, scale: Double(opts["--scale"] ?? "1") ?? 1,
-                                quantity: qty))
+            for (name, res) in try Importer.importParts(u) {
+                for w in res.warnings { log("import: \(w)") }
+                log("\(name): \(res.unitsNote)")
+                if project.drawings.isEmpty { project.name = u.deletingPathExtension().lastPathComponent }
+                project.add(Drawing(name: name, contours: res.contours, scale: Double(opts["--scale"] ?? "1") ?? 1,
+                                    quantity: qty))
+            }
         }
         if let sheet = opts["--sheet"] {
             let p = sheet.lowercased().split(separator: "x").compactMap { Double($0) }
@@ -131,6 +132,7 @@ if let png = opts["--png"] {
     let view = SceneRenderer.fit(bb, in: size)
     var o = SceneRenderer.Options()
     o.dark = false
+    o.showDimensions = flags.contains("--dims")
     let r = SceneRenderer(project: project, toolpath: tp, view: view, options: o)
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,

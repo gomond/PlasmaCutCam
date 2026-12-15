@@ -11,6 +11,8 @@ public struct SceneRenderer {
         public var showRapids = true
         public var showDirection = true
         public var showLeads = true
+        /// Dimensions over the parts (see DimensionOverlay): view only, never saved or cut.
+        public var showDimensions = false
         public var dark = true
         public var selected: Set<UUID> = []
         /// Lead-in editing: leads always shown, bigger pierce points.
@@ -25,6 +27,7 @@ public struct SceneRenderer {
 
     public struct Palette {
         var background, sheet, sheetEdge, grid, part, partSelected, cut, hole, mark, lead, rapid, pierce, done, torch, punch: RGBA
+        var dimension: RGBA
         static func make(dark: Bool) -> Palette {
             func c(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> RGBA { RGBA(r, g, b, a) }
             if dark {
@@ -32,13 +35,15 @@ public struct SceneRenderer {
                                grid: c(1, 1, 1, 0.05), part: c(0.75, 0.78, 0.8), partSelected: c(1.0, 0.8, 0.2),
                                cut: c(0.25, 0.85, 0.45), hole: c(0.35, 0.75, 1.0), mark: c(0.75, 0.55, 1.0),
                                lead: c(1.0, 0.6, 0.2), rapid: c(1.0, 0.3, 0.3, 0.7), pierce: c(1.0, 0.3, 0.3),
-                               done: c(1.0, 0.95, 0.4), torch: c(1, 1, 1), punch: c(1.0, 0.4, 0.8))
+                               done: c(1.0, 0.95, 0.4), torch: c(1, 1, 1), punch: c(1.0, 0.4, 0.8),
+                               dimension: c(0.4, 0.85, 0.95))
             }
             return Palette(background: c(0.93, 0.94, 0.95), sheet: c(1, 1, 1), sheetEdge: c(0.5, 0.5, 0.55),
                            grid: c(0, 0, 0, 0.05), part: c(0.35, 0.37, 0.4), partSelected: c(0.9, 0.55, 0.0),
                            cut: c(0.05, 0.6, 0.2), hole: c(0.0, 0.45, 0.85), mark: c(0.5, 0.2, 0.8),
                            lead: c(0.95, 0.45, 0.0), rapid: c(0.85, 0.1, 0.1, 0.6), pierce: c(0.85, 0.1, 0.1),
-                           done: c(0.9, 0.5, 0.0), torch: c(0, 0, 0), punch: c(0.85, 0.1, 0.6))
+                           done: c(0.9, 0.5, 0.0), torch: c(0, 0, 0), punch: c(0.85, 0.1, 0.6),
+                           dimension: c(0.0, 0.45, 0.55))
         }
     }
 
@@ -106,7 +111,11 @@ public struct SceneRenderer {
             }
         }
 
-        guard options.showToolpaths else { return }
+        if options.showToolpaths { drawToolpaths(ctx, pal) }
+        if options.showDimensions { drawDimensions(ctx, pal) }
+    }
+
+    func drawToolpaths(_ ctx: some Canvas2D, _ pal: Palette) {
         var pos = Vec2.zero
         let simIndex = options.simCutIndex
         for (k, cut) in toolpath.cuts.enumerated() {

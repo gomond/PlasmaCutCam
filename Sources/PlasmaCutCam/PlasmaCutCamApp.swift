@@ -82,6 +82,7 @@ enum DebugSnapshot {
             if env["PCC_EDIT"] != nil, let pl = model.project.placements.first { model.beginEditing(pl.drawingID) }
             if env["PCC_SIM"] != nil { model.simActive = true; model.simTime = model.timeline.total * 0.45 }
             if env["PCC_GCODE"] != nil { model.showGCode = true }
+            if env["PCC_DIMS"] != nil { model.showDimensions = true }
             // PCC_LEADDEMO=1: lead-in editing mode, the first outer lead-in slid to the top edge and the
             // first hole given a free pierce point (same calls the canvas mouse handlers make).
             if env["PCC_LEADDEMO"] != nil {
@@ -281,7 +282,7 @@ struct FileMenuItems: View {
         Button("Open…") { model.openProject() }.keyboardShortcut("o")
         OpenRecentMenu(model: model)
         Divider()
-        Button("Import DXF / SVG…") { model.importDrawingPanel() }.keyboardShortcut("i")
+        Button("Import Drawing…") { model.importDrawingPanel() }.keyboardShortcut("i")
     }
 }
 
@@ -349,6 +350,7 @@ struct ViewMenuItems: View {
         }.keyboardShortcut("0")
         Toggle("Show Rapids", isOn: $model.showRapids)
         Toggle("Show Lead-ins", isOn: $model.showLeads)
+        Toggle("Show Dimensions", isOn: $model.showDimensions).keyboardShortcut("d", modifiers: [.command, .option])
         Toggle("Edit Lead-ins", isOn: $model.editLeads).keyboardShortcut("l").disabled(model.editingDrawingID != nil)
         Toggle("Show G-code", isOn: $model.showGCode).keyboardShortcut("g", modifiers: [.command, .option])
         Divider()

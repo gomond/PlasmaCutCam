@@ -13,6 +13,10 @@ typedef struct GpPen GpPen;
 typedef struct GpBrush GpBrush;
 typedef struct GpPath GpPath;
 typedef struct GpImage GpImage;
+typedef struct GpFontFamily GpFontFamily;
+typedef struct GpFont GpFont;
+typedef struct GpStringFormat GpStringFormat;
+typedef struct { float X, Y, Width, Height; } PccRectF;
 
 typedef struct {
     unsigned int GdiplusVersion;
@@ -60,6 +64,22 @@ int PCC_GDIP GdipFillRectangle(GpGraphics *graphics, GpBrush *brush, float x, fl
 int PCC_GDIP GdipDrawRectangle(GpGraphics *graphics, GpPen *pen, float x, float y, float width, float height);
 int PCC_GDIP GdipFillEllipse(GpGraphics *graphics, GpBrush *brush, float x, float y, float width, float height);
 int PCC_GDIP GdipDrawEllipse(GpGraphics *graphics, GpPen *pen, float x, float y, float width, float height);
+
+// Text (the dimension labels)
+int PCC_GDIP GdipSaveGraphics(GpGraphics *graphics, unsigned int *state);
+int PCC_GDIP GdipRestoreGraphics(GpGraphics *graphics, unsigned int state);
+int PCC_GDIP GdipResetWorldTransform(GpGraphics *graphics);
+int PCC_GDIP GdipSetTextRenderingHint(GpGraphics *graphics, int mode);
+int PCC_GDIP GdipCreateFontFamilyFromName(const unsigned short *name, void *fontCollection, GpFontFamily **family);
+int PCC_GDIP GdipDeleteFontFamily(GpFontFamily *family);
+int PCC_GDIP GdipCreateFont(const GpFontFamily *family, float emSize, int style, int unit, GpFont **font);
+int PCC_GDIP GdipDeleteFont(GpFont *font);
+int PCC_GDIP GdipStringFormatGetGenericTypographic(GpStringFormat **format);
+int PCC_GDIP GdipMeasureString(GpGraphics *graphics, const unsigned short *string, int length, const GpFont *font,
+                               const PccRectF *layoutRect, const GpStringFormat *format, PccRectF *boundingBox,
+                               int *codepointsFitted, int *linesFilled);
+int PCC_GDIP GdipDrawString(GpGraphics *graphics, const unsigned short *string, int length, const GpFont *font,
+                            const PccRectF *layoutRect, const GpStringFormat *format, const GpBrush *brush);
 
 int PCC_GDIP GdipCreateBitmapFromHBITMAP(void *hbm, void *hpal, GpImage **bitmap);
 int PCC_GDIP GdipCreateBitmapFromFile(const unsigned short *filename, GpImage **bitmap);

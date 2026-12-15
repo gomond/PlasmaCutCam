@@ -44,7 +44,7 @@ final class SheetCanvas: Window {
         _ = model.selection
         _ = model.simTime
         _ = model.simActive
-        _ = (model.showRapids, model.showLeads, model.showParts, model.editLeads)
+        _ = (model.showRapids, model.showLeads, model.showParts, model.editLeads, model.showDimensions)
         if model.fitRequest != lastFitRequest {
             lastFitRequest = model.fitRequest
             fitAll()
@@ -96,6 +96,7 @@ final class SheetCanvas: Window {
         o.selected = model.selection
         o.showRapids = model.showRapids
         o.showLeads = model.showLeads
+        o.showDimensions = model.showDimensions
         o.showParts = model.showParts
         o.editLeads = model.editLeads
         if let s = model.simState() {

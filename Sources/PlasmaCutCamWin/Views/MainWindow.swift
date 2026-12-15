@@ -24,7 +24,7 @@ final class MainWindow: Window {
     private var gcodePanel: Panel!
 
     // toolbar buttons
-    private var tbImport, tbNest, tbFit, tbEdit, tbLeads, tbRapids, tbShowLeads, tbGCode, tbPost: HWND?
+    private var tbImport, tbNest, tbFit, tbEdit, tbLeads, tbRapids, tbShowLeads, tbDims, tbGCode, tbPost: HWND?
     // banner
     private var bannerText, bannerDetail, bannerButton, progress: HWND?
     // simulation bar
@@ -102,6 +102,8 @@ final class MainWindow: Window {
         tbLeads = toolbar.button("\u{2316}  Edit Leads", toggle: true, tip: "Move lead-ins and pierce points (L)") { [model] in model.editLeads.toggle() }
         tbRapids = toolbar.button("Rapids", toggle: true, tip: "Show rapid moves") { [model] in model.showRapids.toggle() }
         tbShowLeads = toolbar.button("Leads", toggle: true, tip: "Show lead-ins / lead-outs") { [model] in model.showLeads.toggle() }
+        tbDims = toolbar.button("Dimensions", toggle: true,
+                                tip: "Show dimensions of the parts, or of the selected parts (Ctrl+Alt+D). Only shown, never saved or cut.") { [model] in model.showDimensions.toggle() }
         tbGCode = toolbar.button("G-code", toggle: true, tip: "Show G-code (Ctrl+G)") { [model] in model.showGCode.toggle() }
         tbPost = toolbar.button("\u{2B06}  Post G-code", tip: "Run the post processor and save G-code (Ctrl+E)") { [model] in model.exportGCode() }
         toolbar.onLayout = { [weak self] w, h in self?.layoutToolbar(w, h) }
@@ -218,7 +220,7 @@ final class MainWindow: Window {
         enable(tbNest, !p.drawings.isEmpty && model.nestProgress == nil && !editing)
         enable(tbEdit, !editing && model.drawingToEdit != nil)
         enable(tbLeads, !p.placements.isEmpty && !editing)
-        for (h, on) in [(tbLeads, model.editLeads), (tbRapids, model.showRapids), (tbShowLeads, model.showLeads), (tbGCode, model.showGCode)] {
+        for (h, on) in [(tbLeads, model.editLeads), (tbRapids, model.showRapids), (tbShowLeads, model.showLeads), (tbDims, model.showDimensions), (tbGCode, model.showGCode)] {
             _ = send(h, BM_SETCHECK, WPARAM(on ? BST_CHECKED : BST_UNCHECKED))
         }
         // simulation
@@ -364,7 +366,7 @@ final class MainWindow: Window {
         }
         place(tbImport, extra: DPI.px(10))
         place(tbNest); place(tbFit); place(tbEdit, extra: DPI.px(10))
-        place(tbLeads); place(tbRapids); place(tbShowLeads); place(tbGCode)
+        place(tbLeads); place(tbRapids); place(tbShowLeads); place(tbDims); place(tbGCode)
         let pw = Fonts.textSize(getText(tbPost), font: Fonts.ui).w + DPI.px(22)
         move(tbPost, max(x + DPI.px(10), w - pw - pad), pad, pw, bh)
     }
@@ -539,6 +541,7 @@ final class MainWindow: Window {
                 .item("Zoom to &Fit", Shortcut(vk: 0x30)) { [weak self] in self?.zoomToFit() },
                 .item("Show &Rapids", checked: m.showRapids) { m.showRapids.toggle() },
                 .item("Show &Lead-ins", checked: m.showLeads) { m.showLeads.toggle() },
+                .item("Show &Dimensions", Shortcut(vk: 0x44, alt: true), checked: m.showDimensions) { m.showDimensions.toggle() },
                 .item("&Edit Lead-ins", Shortcut(vk: 0x4C), enabled: !editing, checked: m.editLeads) { m.editLeads.toggle() },
                 .item("Show &G-code", Shortcut(vk: 0x47), checked: m.showGCode) { m.showGCode.toggle() },
                 .separator,
