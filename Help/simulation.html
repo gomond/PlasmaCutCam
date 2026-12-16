@@ -55,6 +55,26 @@ See <a href="troubleshooting.html">Troubleshooting</a>.</p>
 <p>Turn on <span class="ui">G-code</span> in the toolbar (or <span class="ui">View ▸ Show G-code</span>, <kbd>⌥⌘G</kbd>) to show the
 G-code beside the sheet as it will be saved.</p>
 
+<h3>On the Mac</h3>
+<ul>
+  <li>After <span class="ui">Post G-code</span> saves a file, the G-code view opens by itself and shows exactly that file,
+    with its name under the title. The folder button opens the folder it was saved in, with the file selected. Once you change the job, the view
+    goes back to showing the G-code as it would be saved now.</li>
+  <li>Line numbers down the left count every line of the file, comments included, so you can find a line that the
+    controller reports by its number.</li>
+  <li>Colours pick out the lines to check before cutting:
+    <table>
+      <tr><th>Colour</th><th>What</th></tr>
+      <tr><td>Grey</td><td>Comments</td></tr>
+      <tr><td>Blue</td><td>Rapid moves (<code>G0</code>)</td></tr>
+      <tr><td>Red, bold</td><td>Torch on and off (<code>M3</code>, <code>M5</code>)</td></tr>
+      <tr><td>Purple</td><td>Torch height control on and off (<code>M667</code>, <code>M666</code>)</td></tr>
+      <tr><td>Orange</td><td>Machine setup: plasma mode (<code>T112 M6</code>), plasma settings (<code>G200</code>) and machine coordinates (<code>G53</code>)</td></tr>
+      <tr><td>Teal</td><td>Z heights (<code>Z</code>)</td></tr>
+    </table>
+    Cutting moves are plain text.</li>
+</ul>
+
 <div class="next"><a href="job-settings.html">‹ Job settings</a><a href="masso-and-gcode.html">Next: MASSO and G-code ›</a></div>
 </main>
 </body>

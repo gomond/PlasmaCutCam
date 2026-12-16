@@ -61,26 +61,6 @@ struct IntField: View {
 }
 
 /// Read-only, fast monospaced text view for G-code.
-struct CodeTextView: NSViewRepresentable {
-    var text: String
-
-    func makeNSView(context: Context) -> NSScrollView {
-        let sv = NSTextView.scrollableTextView()
-        let tv = sv.documentView as! NSTextView
-        tv.isEditable = false
-        tv.isSelectable = true
-        tv.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
-        tv.textContainerInset = NSSize(width: 6, height: 6)
-        tv.isRichText = false
-        return sv
-    }
-
-    func updateNSView(_ sv: NSScrollView, context: Context) {
-        let tv = sv.documentView as! NSTextView
-        if tv.string != text { tv.string = text }
-    }
-}
-
 extension View {
     func sectionHeader() -> some View { self.font(.headline) }
 }

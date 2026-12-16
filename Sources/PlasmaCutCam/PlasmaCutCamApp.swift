@@ -87,6 +87,13 @@ enum DebugSnapshot {
             }
             if env["PCC_SIM"] != nil { model.simActive = true; model.simTime = model.timeline.total * 0.45 }
             if env["PCC_GCODE"] != nil { model.showGCode = true }
+            // PCC_DARK=1: dark mode, to check colours.
+            if env["PCC_DARK"] != nil { NSApp.appearance = NSAppearance(named: .darkAqua) }
+            // PCC_POSTTO=<file.nc>: post the job there as Post G-code does, without the save dialog.
+            if let path = env["PCC_POSTTO"] {
+                model.toolpath = ToolpathGenerator.generate(model.project)   // don't wait for the background one
+                model.writeGCode(to: URL(fileURLWithPath: path))
+            }
             if env["PCC_DIMS"] != nil { model.showDimensions = true }
             // PCC_LEADDEMO=1: lead-in editing mode, the first outer lead-in slid to the top edge and the
             // first hole given a free pierce point (same calls the canvas mouse handlers make).

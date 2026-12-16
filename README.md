@@ -73,7 +73,8 @@ The Windows screens are a native Win32 app written in Swift (`Sources/PlasmaCutC
 GDI+. It has the same tabs, toolbar, canvas, drawing editor, lead editing, nesting, simulation and
 G-code panel as the Mac app. Differences: shortcuts use Ctrl instead of ⌘ (Ctrl+Y redoes, Ctrl+G shows
 the G-code, Ctrl+Alt+P plays the simulation, F1 opens Help), Help opens in your web browser, and
-settings, recent files and custom posts live in `%LOCALAPPDATA%\PlasmaCutCam`.
+settings, recent files and custom posts live in `%LOCALAPPDATA%\PlasmaCutCam`. On Windows the G-code
+panel is plain text without colours or line numbers, and it doesn't open by itself after posting.
 `docs/windows-port-plan.md` describes how the port is put together.
 
 ## Features

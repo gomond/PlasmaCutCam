@@ -184,19 +184,38 @@ struct GCodePanel: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        // After Post G-code, exactly the file that was saved, until the job changes.
+        let saved = model.savedGCode
+        let text = saved?.text ?? model.gcode
         VStack(spacing: 0) {
-            HStack {
-                Text("G-code").font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("G-code").font(.headline)
+                    if let saved {
+                        HStack(spacing: 4) {
+                            Text("Saved as \(saved.url.lastPathComponent)")
+                                .lineLimit(1).truncationMode(.middle)
+                            Button {
+                                NSWorkspace.shared.activateFileViewerSelecting([saved.url])
+                            } label: {
+                                Image(systemName: "folder")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Show in Finder")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Spacer()
                 Button("Copy") {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(model.gcode, forType: .string)
+                    NSPasteboard.general.setString(text, forType: .string)
                 }
                 Button("Save…") { model.exportGCode() }
             }
             .padding(8)
             Divider()
-            CodeTextView(text: model.gcode)
+            GCodeTextView(text: text)
         }
     }
 }

@@ -64,6 +64,12 @@ struct SimTimeline {
     }
 }
 
+/// A G-code file as it was written by Post G-code.
+struct SavedGCode: Equatable {
+    var url: URL
+    var text: String
+}
+
 @Observable
 final class AppModel {
     var project: Project {
@@ -84,6 +90,8 @@ final class AppModel {
     var selectedTool: UUID?
     var tab: SidebarTab = .parts
     var showGCode = false
+    /// The G-code file saved last, while the job is unchanged since: the G-code panel shows exactly that file.
+    var savedGCode: SavedGCode?
     var showRapids = true
     var showLeads = true
     /// Dimensions over the parts, to check sizes. A view setting only: not part of the job file.
@@ -154,6 +162,7 @@ final class AppModel {
 
     private func projectChanged(from old: Project) {
         isDirty = true
+        savedGCode = nil
         if !suppressUndo {
             let now = Date()
             if now.timeIntervalSince(lastUndoPush) > 0.6 {
@@ -452,10 +461,18 @@ final class AppModel {
             a.addButton(withTitle: "Cancel")
             guard a.runModal() == .alertFirstButtonReturn else { return }
         }
+        writeGCode(to: url)
+    }
+
+    /// Writes the job's G-code to `url`, then shows the G-code panel with that file.
+    func writeGCode(to url: URL) {
+        let post = currentPost
         do {
             let text = post.generate(project: project, toolpath: toolpath, programName: url.deletingPathExtension().lastPathComponent)
             try text.write(to: url, atomically: true, encoding: .utf8)
             message = "G-code written to \(url.lastPathComponent) (\(toolpath.cuts.count) cuts, \(post.name))."
+            savedGCode = SavedGCode(url: url, text: text)
+            showGCode = true
         } catch {
             alert("Could not write G-code", error.localizedDescription)
         }
@@ -677,7 +694,10 @@ final class AppModel {
         a.runModal()
     }
 
-    func reloadPosts() { posts = PostLibrary.all() }
+    func reloadPosts() {
+        posts = PostLibrary.all()
+        savedGCode = nil     // an edited post changes the G-code without changing the job
+    }
 
 }
 
