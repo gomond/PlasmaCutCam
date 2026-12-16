@@ -7,7 +7,8 @@ G90
 G80
 G94
 T112 M6
-G0 Z15
+(Torch to the top of Z travel: Z zero is the plate only after the first touch-off)
+G53 G0 Z0
 (Tool 10: Low-amp marking  kerf 0)
 G200 F200 P3 D0 C3 V0 A0 O0 S0
 G0 X27.5 Y43

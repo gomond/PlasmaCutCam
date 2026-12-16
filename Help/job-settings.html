@@ -30,7 +30,8 @@ shown and the units of the G-code (<code>G21</code> or <code>G20</code>). It doe
   <tr><td>Post processor</td><td>Which controller the G-code is written for. See <a href="post-processors.html">Post processors</a>.</td></tr>
   <tr><td>Customise post…</td><td>Copies the selected post to a file you can edit and shows it in the Finder.
     <span class="ui">Reload posts</span> reads your changes.</td></tr>
-  <tr><td>Safe Z (rapid height)</td><td>Torch height for rapid moves between cuts.</td></tr>
+  <tr><td>Safe Z (rapid height)</td><td>Torch height above the plate for rapid moves between cuts. With the MASSO post the
+    first rapid of a job is at the top of Z travel instead, because Z zero is only on the plate after the first touch-off.</td></tr>
   <tr><td>Plunge feed</td><td>Feed for Z moves, for posts that move Z themselves.</td></tr>
   <tr><td>Rapid speed (for estimates)</td><td>Your machine's rapid speed, used only for the time estimate.</td></tr>
   <tr><td>Return to X0 Y0 at end</td><td>Sends the torch back to the origin when the job ends.</td></tr>

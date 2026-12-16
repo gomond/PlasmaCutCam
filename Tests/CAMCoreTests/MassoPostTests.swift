@@ -36,6 +36,20 @@ final class MassoPostTests: XCTestCase {
         XCTAssertEqual(lines.last, "M30")
     }
 
+    /// Before the first touch-off the Z work zero isn't the plate (after homing it is the top of travel),
+    /// so the first Z move must be in machine coordinates, never `G0 Z<safe Z>`.
+    func testTorchGoesToTopInMachineCoordinatesBeforeFirstTouchOff() throws {
+        var p = project()
+        p.machine.safeZ = 15
+        let lines = gcode(p)
+        let m3 = try XCTUnwrap(lines.firstIndex(of: "M3"))
+        let zMoves = lines[..<m3].filter { $0.contains("Z") && !$0.hasPrefix("(") }
+        XCTAssertEqual(zMoves, ["G53 G0 Z0"])
+        let t112 = try XCTUnwrap(lines.firstIndex(of: "T112 M6"))
+        XCTAssertLessThan(t112, try XCTUnwrap(lines.firstIndex(of: "G53 G0 Z0")))
+        XCTAssertTrue(lines[m3...].contains("G0 Z15"), "after a touch-off, retracts use the safe Z above the plate")
+    }
+
     func testG200Parameters() throws {
         var p = project()
         let ti = p.tools.firstIndex { $0.id == p.operations[0].toolID }!

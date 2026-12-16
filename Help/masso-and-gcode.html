@@ -27,14 +27,23 @@ your machine before cutting.</p></div>
 <p>The default post follows MASSO's plasma post processor requirements (MASSO software V5 or later):</p>
 <pre><code>G21 / G17 / G90 / G80 / G94
 T112 M6                                plasma mode (the tool stays 112)
+G53 G0 Z0                              torch to the top of Z travel (machine coordinates)
 G200 F200 P3.8 D400 C1.5 V0 A0 O0 S0   written again whenever the tool changes
-G0 X.. Y..                             rapid to the pierce point at safe Z
+G0 X.. Y..                             rapid to the pierce point
 M3                                     MASSO touches off, pierces, waits D ms, drops to C
 M667 F600                              THC on (left out in small holes if set)
 G1 / G2 / G3 ...                       no Z moves while cutting
 M666                                   THC off
 M5
-G0 Z15</code></pre>
+G0 Z15                                 safe Z above the plate, then the next G0 X.. Y.. and M3</code></pre>
+
+<h3>Z heights</h3>
+<p>MASSO's touch-off (<code>M3</code>) finds the plate and sets Z zero on it. Until the first touch-off of a job,
+Z zero is whatever the MASSO last had: after homing, that is the home position at the top of Z travel, so a move to
+<code>Z15</code> would drive the torch up into the Z home switch. The post therefore starts with <code>G53 G0 Z0</code>,
+which lifts the torch to the top of Z travel (machine Z0, the home position) whatever Z zero is set, and uses
+<span class="ui">Safe Z</span> only after a touch-off. The first touch-off of a job starts from the top, so it takes longer;
+raise <span class="ui">Touch-off feed</span> in the <span class="ui">Job</span> tab if it's too slow.</p>
 
 <h3>Where the G200 values come from</h3>
 <table class="wrap">

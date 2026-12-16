@@ -42,12 +42,18 @@ public struct PostProcessor: Codable, Identifiable, Hashable, Sendable {
     /// MASSO G3 / MASSO Touch, software V5+, with the MASSO DTHC (per MASSO's "Plasma POST Processor Requirements").
     /// M3 performs touch-off, pierce, pierce delay and the move to cut height itself, so the file
     /// contains no probing, no dwell and no Z moves while cutting.
+    ///
+    /// Until the first M3 has touched off, the Z work zero is whatever the machine had: on a newly homed MASSO
+    /// it is the home position at the top of Z travel, where `G0 Z{safeZ}` would drive the torch up into the
+    /// home switch. So the header lifts the torch to the top in machine coordinates (`G53 G0 Z0`, home is
+    /// machine Z0) and only the moves after a touch-off use the safe Z above the plate.
     public static let massoDTHC = PostProcessor(
         id: "masso-dthc", name: "MASSO with MASSO DTHC (G200, V5+)",
         notes: "T112 M6 selects plasma mode. G200 sets touch-off feed (F), pierce height (P), pierce delay in ms (D), cut height (C), arc voltage (V, 0 = auto), probe input (O) and stop-after-pierce (S). M3 probes, pierces and drops to cut height automatically; M667/M666 switch THC on/off.",
         fileExtension: "nc",
         header: ["#PlasmaCutCam  {program}  {date}", "#Material: {material} {thickness}", "#Cuts: {cutCount}  Est. time: {time}",
-                 "{units}", "G17", "G90", "G80", "G94", "T112 M6", "G0 Z{safeZ}"],
+                 "{units}", "G17", "G90", "G80", "G94", "T112 M6",
+                 "#Torch to the top of Z travel: Z zero is the plate only after the first touch-off", "G53 G0 Z0"],
         footer: ["G0 Z{safeZ}", "{returnHome}", "M30"],
         toolChange: ["#Tool {toolNumber}: {toolName}  kerf {kerf}",
                      "G200 F{probeFeed} P{pierceHeight} D{pierceDelayMs} C{cutHeight} V{arcVoltage} A0 O{ohmic} S{stopAfterPierce}"],

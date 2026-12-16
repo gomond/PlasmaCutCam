@@ -61,6 +61,10 @@
   <tr><td>Small holes are oval or the torch dives in them</td>
     <td>Set <span class="ui">Holes smaller than Ø</span> and <span class="ui">Cut at feed</span> on the operation, and turn on
     <span class="ui">THC off in small holes</span> in the <span class="ui">Job</span> tab.</td></tr>
+  <tr><td>At the start of a job the torch goes up instead of touching off, hits the Z home switch and MASSO alarms</td>
+    <td>The file was posted by PlasmaCutCam 1.7 or earlier: its first <code>G0 Z15</code> runs before any touch-off, measured
+    from the home position at the top. Post the G-code again; it now starts with <code>G53 G0 Z0</code>. To run an old file,
+    delete the <code>G0 Z15</code> line just after <code>T112 M6</code>. See <a href="masso-and-gcode.html">MASSO and G-code</a>.</td></tr>
   <tr><td>The torch doesn't touch off, or pierces at the wrong height (MASSO)</td>
     <td>Check the probe input (O0 or O1) and touch-off feed in the <span class="ui">Job</span> tab, and the torch touch offset
     in MASSO's plasma settings. See <a href="masso-and-gcode.html">MASSO and G-code</a>.</td></tr>
