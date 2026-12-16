@@ -17,16 +17,23 @@ public enum SolidCraftImporter {
         let fm = FileManager.default
         var candidates: [String] = []
         if let env = ProcessInfo.processInfo.environment["PCC_SOLIDCRAFT_CLI"], !env.isEmpty { candidates.append(env) }
+        #if os(macOS)
         for dir in ["/Applications", NSHomeDirectory() + "/Applications"] {
             candidates.append(dir + "/SolidCraft.app/Contents/MacOS/solidcraft-cli")
         }
+        #endif
         return candidates.lazy.map { URL(fileURLWithPath: $0) }.first { fm.isExecutableFile(atPath: $0.path) }
     }
 
     public static func importFile(_ url: URL, chainTolerance: Double) throws -> [Part] {
         guard let cli = findCLI() else {
+            #if os(macOS)
             throw ImportError.unsupported("Importing a SolidCraft design needs SolidCraft installed in Applications. " +
                                           "Alternatively, export the part from SolidCraft as DXF and import that.")
+            #else
+            throw ImportError.unsupported("SolidCraft designs can only be imported on a Mac with SolidCraft installed. " +
+                                          "Export the part from SolidCraft as DXF and import that instead.")
+            #endif
         }
         // Each run of the CLI rebuilds the design, so the work is done in as few runs as possible.
         // 1. Rebuild the design: body names, sizes and volumes.

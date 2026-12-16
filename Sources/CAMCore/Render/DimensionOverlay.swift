@@ -1,6 +1,4 @@
 import Foundation
-import CoreGraphics
-import CoreText
 
 /// Dimensions drawn over the parts to check sizes: each part's overall width and height (along the part's own
 /// axes, so a rotated part still shows its true size), the diameter of every round hole and the size of other
@@ -46,15 +44,12 @@ extension SceneRenderer {
         return s == "-0" ? "0" : s
     }
 
-    func drawDimensions(_ ctx: CGContext, _ pal: Palette) {
+    func drawDimensions(_ ctx: some Canvas2D, _ pal: Palette) {
         let color = pal.dimension
         // With parts selected only those are dimensioned, so a full sheet stays readable.
         let placements = options.selected.isEmpty ? project.placements
                                                   : project.placements.filter { options.selected.contains($0.id) }
-        ctx.saveGState()
-        defer { ctx.restoreGState() }
-        ctx.setLineDash(phase: 0, lengths: [])
-        ctx.textMatrix = .identity
+        ctx.setDash([])
         let units = project.units
         for p in placements {
             guard let d = project.drawing(p.drawingID), d.bounds.width > 0 || d.bounds.height > 0 else { continue }
@@ -77,10 +72,9 @@ extension SceneRenderer {
                     let r = dia / 2 * scale
                     let dir = Vec2(1, 1).normalized
                     let a = c + dir * r, b = c + dir * (r + 14)
-                    ctx.setStrokeColor(color)
+                    ctx.setStroke(color)
                     ctx.setLineWidth(0.8)
-                    ctx.move(to: CGPoint(x: a.x, y: a.y)); ctx.addLine(to: CGPoint(x: b.x, y: b.y))
-                    ctx.addLine(to: CGPoint(x: b.x + 6, y: b.y))
+                    ctx.move(to: a); ctx.line(to: b); ctx.line(to: b + Vec2(6, 0))
                     ctx.strokePath()
                     drawLabel(ctx, "\u{2300}" + Self.formatDimension(dia, units: units), at: b + Vec2(8, 0),
                               anchor: .left, color: color, pal: pal)
@@ -94,26 +88,26 @@ extension SceneRenderer {
 
     /// A dimension between two points of a part: extension lines, a line with arrowheads `offset` away on `side`,
     /// and the value in the middle. Points and side are in drawing coordinates; `m` places them on the sheet.
-    func linearDimension(_ ctx: CGContext, from a: Vec2, to b: Vec2, side: Vec2, offset: Double, gap: Double,
-                         m: Affine, text: String, color: CGColor, pal: Palette) {
-        let da = view.apply(m.apply(a + side * offset)), db = view.apply(m.apply(b + side * offset))
-        let ga = view.apply(m.apply(a + side * gap)), gb = view.apply(m.apply(b + side * gap))
-        let ea = view.apply(m.apply(a + side * (offset + gap))), eb = view.apply(m.apply(b + side * (offset + gap)))
-        ctx.setStrokeColor(color)
+    func linearDimension(_ ctx: some Canvas2D, from a: Vec2, to b: Vec2, side: Vec2, offset: Double, gap: Double,
+                         m: Affine, text: String, color: RGBA, pal: Palette) {
+        func dev(_ p: Vec2) -> Vec2 { view.apply(m.apply(p)) }
+        let da = dev(a + side * offset), db = dev(b + side * offset)
+        ctx.setStroke(color)
         ctx.setLineWidth(0.8)
-        ctx.move(to: CGPoint(x: ga.x, y: ga.y)); ctx.addLine(to: CGPoint(x: ea.x, y: ea.y))
-        ctx.move(to: CGPoint(x: gb.x, y: gb.y)); ctx.addLine(to: CGPoint(x: eb.x, y: eb.y))
-        ctx.move(to: CGPoint(x: da.x, y: da.y)); ctx.addLine(to: CGPoint(x: db.x, y: db.y))
+        ctx.line(dev(a + side * gap), dev(a + side * (offset + gap)))
+        ctx.line(dev(b + side * gap), dev(b + side * (offset + gap)))
+        ctx.line(da, db)
         ctx.strokePath()
         let dir = db - da
         guard dir.length > 1e-6 else { return }
         let u = dir.normalized
+        ctx.setFill(color)
         for (tip, d) in [(da, u), (db, u * -1)] {
-            let l = tip + d * 7 + d.leftPerp * 2.5, r = tip + d * 7 + d.rightPerp * 2.5
-            ctx.setFillColor(color)
-            ctx.move(to: CGPoint(x: tip.x, y: tip.y))
-            ctx.addLine(to: CGPoint(x: l.x, y: l.y)); ctx.addLine(to: CGPoint(x: r.x, y: r.y))
-            ctx.closePath(); ctx.fillPath()
+            ctx.move(to: tip)
+            ctx.line(to: tip + d * 7 + d.leftPerp * 2.5)
+            ctx.line(to: tip + d * 7 + d.rightPerp * 2.5)
+            ctx.closePath()
+            ctx.fillPath()
         }
         drawLabel(ctx, text, at: (da + db) * 0.5, anchor: .center, color: color, pal: pal)
     }
@@ -121,20 +115,12 @@ extension SceneRenderer {
     enum LabelAnchor { case center, left }
 
     /// Upright text on a small plate of the sheet's colour, so it reads over lines and the grid.
-    func drawLabel(_ ctx: CGContext, _ s: String, at p: Vec2, anchor: LabelAnchor, color: CGColor, pal: Palette) {
-        let font = CTFontCreateWithName("Helvetica" as CFString, 11, nil)
-        let attrs: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
-        ]
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
-        var ascent: CGFloat = 0, descent: CGFloat = 0
-        let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
-        let x = anchor == .center ? p.x - width / 2 : p.x
-        let y = p.y - (ascent - descent) / 2
-        ctx.setFillColor(pal.sheet)
-        ctx.fill(CGRect(x: x - 2, y: y - descent - 1, width: width + 4, height: ascent + descent + 2))
-        ctx.textPosition = CGPoint(x: x, y: y)
-        CTLineDraw(line, ctx)
+    func drawLabel(_ ctx: some Canvas2D, _ s: String, at p: Vec2, anchor: LabelAnchor, color: RGBA, pal: Palette) {
+        let size = 11.0
+        let t = ctx.textSize(s, size: size)
+        let c = anchor == .center ? p : p + Vec2(t.x / 2, 0)
+        ctx.setFill(pal.sheet)
+        ctx.fill(Rect(minX: c.x - t.x / 2 - 2, minY: c.y - t.y / 2 - 1, maxX: c.x + t.x / 2 + 2, maxY: c.y + t.y / 2 + 1))
+        ctx.drawText(s, centeredAt: c, size: size, color: color)
     }
 }

@@ -1,0 +1,96 @@
+# Builds PlasmaCutCam for Windows on a GitHub Windows runner with scripts/build_windows.ps1.
+#
+# - Every push to main, and every pull request (so also each push to windows-port while its pull
+#   request is open): build and test, and keep the
+#   installer and zip as downloadable artifacts of the run (Actions tab > the run > Artifacts).
+# - Run workflow (Actions tab > Windows build > Run workflow): the same, with the version you type.
+# - Pushing a tag such as v1.6 (but not v1.6-mac): build that version and attach
+#   PlasmaCutCam-Setup-<version>.exe and PlasmaCutCam-win-<version>.zip to the GitHub release of that
+#   tag, creating it as a pre-release if it doesn't exist yet. Tag v1.6-win works too.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*', '!v*-mac']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build (shown in the app and in the file names)
+        default: '1.6'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = '0.0-dev'
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            $v = '${{ github.ref_name }}' -replace '^v', '' -replace '-win$', ''
+          } elseif ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $v = '${{ github.event.inputs.version }}'
+          }
+          if ($v -notmatch '^\d+(\.\d+){0,3}(-dev)?$') { throw "Bad version '$v': use numbers like 1.6" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "numeric=$($v -replace '-dev$', '')" >> $env:GITHUB_OUTPUT
+          Write-Host "Building version $v"
+
+      - name: Install Swift 6.4.3
+        uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Test
+        run: swift test
+
+      - name: Build app, zip and installer
+        shell: powershell
+        run: scripts\build_windows.ps1 -Version ${{ steps.version.outputs.numeric }} -Installer
+
+      - name: Keep the files with the run
+        uses: actions/upload-artifact@v5
+        with:
+          name: PlasmaCutCam-win-${{ steps.version.outputs.version }}
+          path: |
+            build/PlasmaCutCam-Setup-*.exe
+            build/PlasmaCutCam-win-*.zip
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $v = '${{ steps.version.outputs.numeric }}'
+          $files = @("build/PlasmaCutCam-Setup-$v.exe", "build/PlasmaCutCam-win-$v.zip")
+          $hashes = $files | ForEach-Object { "- ``$(Split-Path -Leaf $_)``: ``$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())``" }
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            $notes = "PlasmaCutCam $v for Windows 10/11 (64-bit).`n`nDownload **PlasmaCutCam-Setup-$v.exe** and run it, or unzip **PlasmaCutCam-win-$v.zip** and run PlasmaCutCam.exe. The files aren't code-signed: if Windows shows *Windows protected your PC*, click **More info**, then **Run anyway**.`n`nSHA-256:`n$($hashes -join "`n")"
+            gh release create $tag @files --prerelease --title "PlasmaCutCam $v for Windows (preview)" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Could not update the release." }

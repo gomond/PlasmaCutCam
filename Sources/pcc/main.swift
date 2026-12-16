@@ -1,7 +1,9 @@
 import Foundation
+#if canImport(CoreGraphics) && canImport(ImageIO)
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
+#endif
 import CAMCore
 
 // Command line front end: pcc <drawing.dxf|svg|sc> [options]
@@ -120,6 +122,7 @@ if let save = opts["--save"] {
     try project.encoded().write(to: URL(fileURLWithPath: save))
 }
 
+#if canImport(CoreGraphics) && canImport(ImageIO)
 if let png = opts["--png"] {
     let size = CGSize(width: 1600, height: 1200)
     var bb = Rect(minX: 0, minY: 0, maxX: project.sheet.width, maxY: project.sheet.height)
@@ -140,3 +143,8 @@ if let png = opts["--png"] {
     CGImageDestinationAddImage(dest, img, nil)
     CGImageDestinationFinalize(dest)
 }
+#else
+if opts["--png"] != nil {
+    FileHandle.standardError.write("warning: --png preview is only available on macOS for now\n".data(using: .utf8)!)
+}
+#endif

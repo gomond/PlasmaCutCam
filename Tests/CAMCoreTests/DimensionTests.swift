@@ -1,5 +1,4 @@
 import XCTest
-import CoreGraphics
 @testable import CAMCore
 
 final class DimensionTests: XCTestCase {
@@ -30,22 +29,50 @@ final class DimensionTests: XCTestCase {
         XCTAssertEqual(SceneRenderer.formatDimension(6.35, units: .inch), "0.25")
     }
 
-    /// The overlay only draws: the job is unchanged and nothing of it reaches the G-code.
-    func testOverlayDoesNotChangeJobOrGCode() throws {
+    /// Records the text a renderer draws (works without CoreGraphics, so on Windows too).
+    final class RecordingCanvas: Canvas2D {
+        var texts: [String] = []
+        func setStroke(_ c: RGBA) {}
+        func setFill(_ c: RGBA) {}
+        func setLineWidth(_ w: Double) {}
+        func setDash(_ lengths: [Double]) {}
+        func move(to p: Vec2) {}
+        func line(to p: Vec2) {}
+        func arc(center: Vec2, radius: Double, start: Double, sweep: Double) {}
+        func closePath() {}
+        func strokePath() {}
+        func fillPath() {}
+        func fill(_ r: Rect) {}
+        func stroke(_ r: Rect) {}
+        func fillEllipse(in r: Rect) {}
+        func strokeEllipse(in r: Rect) {}
+        func textSize(_ s: String, size: Double) -> Vec2 { Vec2(Double(s.count) * size * 0.6, size) }
+        func drawText(_ s: String, centeredAt p: Vec2, size: Double, color: RGBA) { texts.append(s) }
+    }
+
+    /// The overlay only draws: the right labels appear, the job is unchanged and nothing reaches the G-code.
+    func testOverlayDrawsLabelsButDoesNotChangeJobOrGCode() throws {
         var p = Project()
         let outer = Polyline(points: [Vec2(0, 0), Vec2(100, 0), Vec2(100, 50), Vec2(0, 50)], closed: true)
-        let d = Drawing(name: "p", contours: [Contour(polyline: outer, layer: "0")])
+        let hole = Polyline(vertices: [Vertex(Vec2(30, 25), 1), Vertex(Vec2(10, 25), 1)], closed: true)
+        let d = Drawing(name: "p", contours: [outer, hole].map { Contour(polyline: $0, layer: "0") })
         p.drawings = [d]
-        p.placements = [Placement(drawingID: d.id, position: Vec2(10, 10))]
+        p.placements = [Placement(drawingID: d.id, position: Vec2(10, 10), rotation: 90)]
         let before = try p.encoded()
         let tp = ToolpathGenerator.generate(p)
         let gcode = PostLibrary.post(id: p.machine.postID).generate(project: p, toolpath: tp)
+        let view = SceneRenderer.fit(Rect(minX: 0, minY: 0, maxX: 200, maxY: 150), width: 400, height: 300)
+
+        let off = RecordingCanvas()
+        SceneRenderer(project: p, toolpath: tp, view: view, options: SceneRenderer.Options()).draw(on: off, width: 400, height: 300)
+        XCTAssertEqual(off.texts, [])
+
         var o = SceneRenderer.Options()
         o.showDimensions = true
-        let ctx = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        SceneRenderer(project: p, toolpath: tp, view: SceneRenderer.fit(Rect(minX: 0, minY: 0, maxX: 200, maxY: 100), in: CGSize(width: 400, height: 300)),
-                      options: o).draw(in: ctx, size: CGSize(width: 400, height: 300))
+        let on = RecordingCanvas()
+        SceneRenderer(project: p, toolpath: tp, view: view, options: o).draw(on: on, width: 400, height: 300)
+        XCTAssertEqual(on.texts, ["100", "50", "\u{2300}20"])   // true size although the part is rotated
+
         XCTAssertEqual(try p.encoded(), before)
         XCTAssertEqual(PostLibrary.post(id: p.machine.postID).generate(project: p, toolpath: ToolpathGenerator.generate(p)), gcode)
     }
