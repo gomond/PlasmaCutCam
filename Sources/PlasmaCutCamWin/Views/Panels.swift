@@ -13,6 +13,9 @@ final class PanelState {
     var moveY = 0.0
     var angle = 90.0
     var factor = 1.0
+    var diameter = 10.0
+    /// The selection `diameter` was last filled in for: a new selection shows its circles' size.
+    var diameterFor: Set<Int> = []
     var gapMax = 0.5
     var tinyMax = 1.0
     var newLayer = ""
@@ -515,6 +518,34 @@ struct Sidebar {
         return l
     }
 
+    /// Diameter of the selected circles, shown when the selection includes any.
+    private func circleRows() -> [FormRow] {
+        let circles = model.selectedCircles
+        guard !circles.isEmpty else { return [] }
+        let sizes = Set(circles.map { ($0.diameter * 1e4).rounded() / 1e4 })
+        if state.diameterFor != model.sketchSelection {
+            state.diameterFor = model.sketchSelection
+            if sizes.count == 1, let d = sizes.first { state.diameter = d }
+        }
+        let label = circles.count == 1 ? "1 circle" : "\(circles.count) circles"
+        let size = sizes.count == 1 ? "\u{2300}\(SceneRenderer.formatDimension(circles[0].diameter, units: units)) \(units.label)" : "different sizes"
+        var rows: [FormRow] = [.value("Circles", "\(label), \(size)")]
+        rows.append(length("Diameter", state.diameter, key: "ed:dia",
+                           button: FormButton("Resize", tip: "Give the selected circles this diameter, each keeping its centre") {
+            if state.diameter > 0 { model.sketchResizeCircles(diameter: state.diameter) } else { beep() }
+            MainWindow.shared?.focusCanvas()
+        }) { v in state.diameter = v })
+        if sizes.count == 1 {
+            let d = circles[0].diameter
+            rows.append(.buttons([
+                FormButton("Select All \u{2300}\(SceneRenderer.formatDimension(d, units: units))", tip: "Select every circle of this size in the drawing, to resize them together") {
+                    model.sketchSelectCircles(diameter: d)
+                },
+            ], right: true, key: "ed:samedia"))
+        }
+        return rows
+    }
+
     private func selectionRows() -> [FormRow] {
         let n = model.sketchSelection.count
         var rows: [FormRow] = [FormRow(key: "ed:selhead", kind: .header("Selection: \(n) line\(n == 1 ? "" : "s")/arc\(n == 1 ? "" : "s")"))]
@@ -536,6 +567,7 @@ struct Sidebar {
                             button: FormButton("Rotate", tip: "Counter-clockwise about the centre of the selection; negative turns clockwise") {
             model.sketchTransform(.rotation(state.angle * .pi / 180)); MainWindow.shared?.focusCanvas()
         }) { v in state.angle = v })
+        rows += circleRows()
         rows.append(.number("Scale", state.factor, digits: 4, suffix: "\u{00D7}", key: "ed:scale", button: FormButton("Scale") {
             if state.factor > 0 { model.sketchTransform(.scale(state.factor, state.factor)) } else { beep() }
             MainWindow.shared?.focusCanvas()

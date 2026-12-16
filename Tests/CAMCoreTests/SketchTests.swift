@@ -298,4 +298,50 @@ final class SketchTests: XCTestCase {
         XCTAssertEqual(s.layers, ["0"])
         XCTAssertEqual(s.contours().count, 2)
     }
+
+    // MARK: Circles
+
+    func testFindsFullCirclesOnly() {
+        var segs = square
+        segs += Sketch.circle(center: Vec2(20, 25), radius: 5)
+        segs += Sketch.circle(center: Vec2(70, 25), radius: 8)
+        // a half circle (a slot end) is not a circle
+        segs.append(Segment.arc(center: Vec2(50, 40), radius: 3, startAngle: 0, sweep: .pi))
+        let s = sketch(segs)
+        let cs = s.circles()
+        XCTAssertEqual(cs.count, 2)
+        XCTAssertEqual(cs.map(\.diameter).sorted(), [10, 16])
+        // clicking one arc of a circle finds the whole circle
+        XCTAssertEqual(s.circles(touching: [5]).first?.items.sorted(), [4, 5])
+        XCTAssertEqual(s.circles(touching: [0, 1]), [])
+    }
+
+    func testResizeKeepsCentreAndIndices() {
+        var s = sketch(square + Sketch.circle(center: Vec2(20, 25), radius: 5) + Sketch.circle(center: Vec2(70, 25), radius: 5))
+        let before = s.items.count
+        s.resize(s.circles(touching: [4]), diameter: 8.5)
+        XCTAssertEqual(s.items.count, before)
+        let cs = s.circles()
+        XCTAssertEqual(cs.count, 2)
+        let resized = cs.first { $0.items.contains(4) }!
+        XCTAssertEqual(resized.diameter, 8.5, accuracy: 1e-9)
+        XCTAssertEqual(resized.center.x, 20, accuracy: 1e-9)
+        XCTAssertEqual(resized.center.y, 25, accuracy: 1e-9)
+        XCTAssertEqual(cs.first { !$0.items.contains(4) }!.diameter, 10, accuracy: 1e-9)   // the other one is unchanged
+        XCTAssertEqual(Array(s.items[0..<4].map(\.seg)), square)                         // and so is the outline
+        // still one closed contour that cuts as a hole of the new size
+        let hole = s.contours().map(\.polyline).first { $0.isCircle && abs($0.bounds.center.x - 20) < 1e-6 }
+        XCTAssertEqual(hole?.bounds.width ?? 0, 8.5, accuracy: 1e-9)
+    }
+
+    func testCircleFromImportedDrawingResizes() {
+        // a DXF circle comes in as a closed polyline of arcs; the editor's sketch splits it into items
+        let p = plateProject()
+        var s = Sketch(drawing: p.drawings[0])
+        let c = s.circles()
+        XCTAssertEqual(c.count, 1)
+        XCTAssertEqual(c[0].diameter, 20, accuracy: 1e-9)
+        s.resize(c, diameter: 12)
+        XCTAssertEqual(s.circles()[0].diameter, 12, accuracy: 1e-9)
+    }
 }

@@ -217,6 +217,50 @@ public struct Sketch: Sendable, Equatable {
         return Set(start..<items.count)
     }
 
+    // MARK: - Circles
+
+    /// A full circle in the sketch: arcs (usually two) on one centre and radius that go all the way round.
+    public struct Circle: Equatable, Sendable {
+        public var items: [Int]
+        public var center: Vec2
+        public var radius: Double
+        public var diameter: Double { 2 * radius }
+    }
+
+    /// Every full circle in the sketch. Arcs that only part-way round (fillets, slots' ends) are not circles.
+    public func circles() -> [Circle] {
+        let tol = 1e-4
+        var groups: [(center: Vec2, radius: Double, items: [Int], sweep: Double)] = []
+        for (i, it) in items.enumerated() where it.seg.isArc {
+            let g = it.seg.arcGeom
+            if let k = groups.firstIndex(where: { $0.center.distance(to: g.center) < tol * Swift.max(1, g.radius)
+                                                  && abs($0.radius - g.radius) < tol * Swift.max(1, g.radius) }) {
+                groups[k].items.append(i)
+                groups[k].sweep += abs(g.sweep)
+            } else {
+                groups.append((g.center, g.radius, [i], abs(g.sweep)))
+            }
+        }
+        return groups.filter { abs($0.sweep - 2 * .pi) < 1e-3 }
+            .map { Circle(items: $0.items, center: $0.center, radius: $0.radius) }
+    }
+
+    /// The full circles that any of `idx` is part of.
+    public func circles(touching idx: Set<Int>) -> [Circle] {
+        circles().filter { !idx.isDisjoint(with: $0.items) }
+    }
+
+    /// Gives each circle the diameter `d`, about its own centre. Indices don't change.
+    public mutating func resize(_ circles: [Circle], diameter d: Double) {
+        guard d > 1e-9 else { return }
+        for c in circles where c.radius > 1e-12 {
+            let m = Affine.translation(c.center * -1).then(.scale(d / c.diameter, d / c.diameter)).then(.translation(c.center))
+            for i in c.items where items.indices.contains(i) {
+                if let s = items[i].seg.transformed(m).first { items[i].seg = s }
+            }
+        }
+    }
+
     public mutating func setLayer(_ idx: Set<Int>, to layer: String) {
         for i in idx where items.indices.contains(i) { items[i].layer = layer }
     }

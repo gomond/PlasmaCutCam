@@ -80,6 +80,11 @@ enum DebugSnapshot {
             }
             // PCC_EDIT=1: opens the first part in the drawing editor (for help screenshots).
             if env["PCC_EDIT"] != nil, let pl = model.project.placements.first { model.beginEditing(pl.drawingID) }
+            // PCC_EDITCIRCLE=1: with PCC_EDIT, selects the first circle; PCC_EDITRESIZE=<mm> then resizes it.
+            if env["PCC_EDITCIRCLE"] != nil, let c = model.sketch.circles().first {
+                model.sketchSelection = Set(c.items)
+                if let d = env["PCC_EDITRESIZE"].flatMap(Double.init) { model.sketchResizeCircles(diameter: d) }
+            }
             if env["PCC_SIM"] != nil { model.simActive = true; model.simTime = model.timeline.total * 0.45 }
             if env["PCC_GCODE"] != nil { model.showGCode = true }
             if env["PCC_DIMS"] != nil { model.showDimensions = true }

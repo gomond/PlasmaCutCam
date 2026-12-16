@@ -167,6 +167,24 @@ extension AppModel {
         commitSketch(s, select: movedIndices(sketchSelection, in: s))
     }
 
+    /// The full circles the selection touches (picking one arc of a circle counts).
+    var selectedCircles: [Sketch.Circle] { sketch.circles(touching: sketchSelection) }
+
+    /// Gives every selected circle the diameter `d` (mm), each about its own centre.
+    func sketchResizeCircles(diameter d: Double) {
+        let circles = selectedCircles
+        guard !circles.isEmpty, d > 0 else { return }
+        var s = sketch
+        s.resize(circles, diameter: d)
+        commitSketch(s, select: sketchSelection)
+    }
+
+    /// Selects every circle with the same diameter as the selected one(s).
+    func sketchSelectCircles(diameter d: Double) {
+        let tol = Swift.max(1e-3, d * 1e-6)
+        sketchSelection = Set(sketch.circles().filter { abs($0.diameter - d) < tol }.flatMap(\.items))
+    }
+
     func sketchSetLayer(_ layer: String) {
         guard !sketchSelection.isEmpty, !layer.isEmpty else { return }
         var s = sketch

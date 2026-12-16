@@ -9,6 +9,7 @@ struct DrawingEditPanel: View {
     @State private var moveY = 0.0
     @State private var angle = 90.0
     @State private var factor = 1.0
+    @State private var diameter = 10.0
     @State private var gapMax = 0.5
     @State private var tinyMax = 1.0
     @State private var newLayer = ""
@@ -124,6 +125,11 @@ struct DrawingEditPanel: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: model.sketchSelection, initial: true) {
+            // show the size of the circle(s) just selected, ready to change
+            let sizes = Set(model.selectedCircles.map { ($0.diameter * 1e4).rounded() / 1e4 })
+            if sizes.count == 1, let d = sizes.first { diameter = d }
+        }
     }
 
     /// A number field only takes what was typed on Return or when it loses focus, and clicking a button
@@ -166,6 +172,7 @@ struct DrawingEditPanel: View {
                 Button("Rotate") { afterTyping { model.sketchTransform(.rotation(angle * .pi / 180)) } }
                     .help("Counter-clockwise about the centre of the selection; negative turns clockwise")
             }
+            circleRows
             HStack {
                 NumberField(title: "Scale", value: $factor, suffix: "×", digits: 4)
                 Button("Scale") { afterTyping { if factor > 0 { model.sketchTransform(.scale(factor, factor)) } } }
@@ -184,6 +191,32 @@ struct DrawingEditPanel: View {
                 }
                 Spacer()
                 Button(role: .destructive) { model.sketchDelete() } label: { Label("Delete", systemImage: "trash") }
+            }
+        }
+    }
+}
+
+extension DrawingEditPanel {
+    /// Diameter of the selected circles, shown when the selection includes any.
+    @ViewBuilder var circleRows: some View {
+        let circles = model.selectedCircles
+        if !circles.isEmpty {
+            let sizes = Set(circles.map { ($0.diameter * 1e4).rounded() / 1e4 })
+            let label = circles.count == 1 ? "1 circle" : "\(circles.count) circles"
+            let size = sizes.count == 1 ? "\u{2300}\(SceneRenderer.formatDimension(circles[0].diameter, units: units)) \(units.label)" : "different sizes"
+            LabeledContent("Circles", value: "\(label), \(size)")
+            HStack {
+                LengthField(title: "Diameter", mm: $diameter, units: units)
+                Button("Resize") { afterTyping { model.sketchResizeCircles(diameter: diameter) } }
+                    .help("Give the selected circles this diameter, each keeping its centre")
+                    .disabled(diameter <= 0)
+            }
+            if sizes.count == 1 {
+                HStack {
+                    Spacer()
+                    Button("Select All \u{2300}\(SceneRenderer.formatDimension(circles[0].diameter, units: units))") { model.sketchSelectCircles(diameter: circles[0].diameter) }
+                        .help("Select every circle of this size in the drawing, to resize them together")
+                }
             }
         }
     }
