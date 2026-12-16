@@ -88,6 +88,10 @@ final class SolidCraftImportTests: XCTestCase {
         XCTAssertGreaterThan(Swift.min(b.width, b.height), 60 + 20)
         XCTAssertLessThan(Swift.min(b.width, b.height), 60 + 30)
     }
+}
+
+/// Face choice, without SolidCraft.
+final class SolidCraftFaceTests: XCTestCase {
 
     func testPickFacePrefersUpwardTwin() {
         let up: [String: Any] = ["surface_type": "plane", "point": [0.0, 0, 6], "plane_normal": [0.0, 0, 1], "area": 100.0]
