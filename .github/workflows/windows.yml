@@ -1,6 +1,7 @@
 # Builds PlasmaCutCam for Windows on a GitHub Windows runner with scripts/build_windows.ps1.
 #
-# - Every push to windows-port or main, and every pull request: build and test, and keep the
+# - Every push to main, and every pull request (so also each push to windows-port while its pull
+#   request is open): build and test, and keep the
 #   installer and zip as downloadable artifacts of the run (Actions tab > the run > Artifacts).
 # - Run workflow (Actions tab > Windows build > Run workflow): the same, with the version you type.
 # - Pushing a tag such as v1.6 (but not v1.6-mac): build that version and attach
@@ -10,7 +11,7 @@ name: Windows build
 
 on:
   push:
-    branches: [windows-port, main]
+    branches: [main]
     tags: ['v*', '!v*-mac']
   pull_request:
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Version
         id: version
@@ -51,8 +52,8 @@ jobs:
       - name: Install Swift 6.4.3
         uses: compnerd/gha-setup-swift@main
         with:
-          branch: swift-6.4.3-release
-          tag: 6.4.3-RELEASE
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
 
       - name: Install Inno Setup
         shell: pwsh
@@ -67,7 +68,7 @@ jobs:
         run: scripts\build_windows.ps1 -Version ${{ steps.version.outputs.numeric }} -Installer
 
       - name: Keep the files with the run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: PlasmaCutCam-win-${{ steps.version.outputs.version }}
           path: |
