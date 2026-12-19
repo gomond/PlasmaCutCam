@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         DebugSnapshot.scheduleIfRequested(self)
+        SplashController.shared.showAtLaunchIfWanted()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -38,6 +39,9 @@ struct PlasmaCutCamApp: App {
         .commands {
             // Menu contents live in small views: SwiftUI only refreshes menu items (enabled state,
             // checkmarks, Open Recent) when they are inside a View that reads the model.
+            CommandGroup(replacing: .appInfo) {
+                Button("About PlasmaCutCam") { SplashController.shared.show() }
+            }
             CommandGroup(replacing: .newItem) { FileMenuItems(model: model) }
             CommandGroup(replacing: .saveItem) {
                 Button("Save") { model.save() }.keyboardShortcut("s")
