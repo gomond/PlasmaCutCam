@@ -116,15 +116,19 @@ final class SplashWindow: Window {
         s.open()
     }
 
-    /// Esc or Enter while the splash (or one of its buttons) has the keyboard closes it.
+    /// Keys while the splash (or one of its buttons) has the keyboard. Esc or Enter closes it.
+    /// Ctrl shortcuts and F1 are swallowed so they don't reach the main window's menus behind it.
+    /// Other keys (Space on the checkbox, Tab, Alt+F4) go on to the splash as usual.
     static func handleKey(_ msg: MSG) -> Bool {
-        guard let s = current, let h = s.hwnd, msg.message == UINT(WM_KEYDOWN) else { return false }
+        guard let s = current, let h = s.hwnd,
+              msg.message == UINT(WM_KEYDOWN) || msg.message == UINT(WM_SYSKEYDOWN) else { return false }
         guard msg.hwnd == h || (msg.hwnd != nil && GetParent(msg.hwnd) == h) else { return false }
         let vk = Int32(msg.wParam)
-        guard vk == VK_ESCAPE || vk == VK_RETURN else { return false }
-        // Enter on the checkbox would otherwise do nothing; on the Close button it closes too.
-        s.close(fade: false)
-        return true
+        if msg.message == UINT(WM_KEYDOWN) && (vk == VK_ESCAPE || vk == VK_RETURN) {
+            s.close(fade: false)
+            return true
+        }
+        return ctrlDown || vk == VK_F1
     }
 
     private init(owner: MainWindow, atLaunch: Bool) {
@@ -372,6 +376,10 @@ final class SplashWindow: Window {
                 if !fadingOut && alpha >= 255 { alpha = 255; KillTimer(hwnd, fadeTimer) }
                 SetLayeredWindowAttributes(hwnd, 0, BYTE(max(0, min(255, alpha))), dw(LWA_ALPHA))
             }
+            return 0
+        case WM_CLOSE:
+            // Alt+F4: close the same way as the button, so the picture and fonts are freed
+            close(fade: false)
             return 0
         case WM_LBUTTONDOWN:
             if atLaunch { close(fade: false); return 0 }
