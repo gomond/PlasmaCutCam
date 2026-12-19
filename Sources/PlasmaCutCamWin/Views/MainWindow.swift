@@ -561,7 +561,7 @@ final class MainWindow: Window {
                 .item("Keyboard Shortcuts") { Help.show("keyboard-shortcuts.html") },
                 .item("Troubleshooting") { Help.show("troubleshooting.html") },
                 .separator,
-                .item("&About PlasmaCutCam") { Dialogs.alert("PlasmaCutCam \(AppInfo.version) for Windows", "CAM for CNC plasma tables: import, nest, simulate and post G-code (MASSO DTHC, Mach3/4, LinuxCNC QtPlasmaC, GRBL, generic RS-274).", warning: false) },
+                .item("&About PlasmaCutCam") { [weak self] in if let self { SplashWindow.show(over: self) } },
             ]
         }
     }
@@ -791,8 +791,4 @@ struct WindowSettings: Codable {
         try? FileManager.default.createDirectory(at: AppFolders.data, withIntermediateDirectories: true)
         if let d = try? JSONEncoder().encode(self) { try? d.write(to: Self.url) }
     }
-}
-
-enum AppInfo {
-    static let version = "1.0"
 }

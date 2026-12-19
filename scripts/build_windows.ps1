@@ -173,6 +173,18 @@ foreach ($page in Get-ChildItem (Join-Path $Out 'Help') -Filter *.html) {
     }
 }
 
+# ---------------------------------------------------------------- splash and build details
+Step "Splash picture and build details"
+Copy-Item (Join-Path $Root 'Resources\splash.jpg') $Out   # splash / About window
+$commit = ''
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = '' }
+    elseif (git status --porcelain --untracked-files=no 2>$null) { $commit = "$commit+" }
+}
+$buildInfo = [ordered]@{ version = $Version; commit = "$commit".Trim(); date = (Get-Date -Format 'yyyy-MM-dd') }
+Set-Content -Path (Join-Path $Out 'build-info.json') -Value ($buildInfo | ConvertTo-Json) -Encoding Ascii
+
 # ---------------------------------------------------------------- samples and read-me
 Step "Samples and read-me"
 New-Item -ItemType Directory -Force (Join-Path $Out 'Samples') | Out-Null
