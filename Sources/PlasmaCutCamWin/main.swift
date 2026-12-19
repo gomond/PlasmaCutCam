@@ -23,10 +23,12 @@ for arg in CommandLine.arguments.dropFirst() where !arg.hasPrefix("-") {
     UI.async { model.openAsked(url: url) }
 }
 DebugSnapshot.scheduleIfRequested(mainWindow)
+SplashWindow.showAtLaunchIfWanted(over: mainWindow)
 
 var msg = MSG()
 while GetMessageW(&msg, nil, 0, 0) {
     if msg.message == UI.postMessage && msg.hwnd == nil { UI.drain(); continue }
+    if SplashWindow.handleKey(msg) { continue }
     if mainWindow.handleShortcut(msg) { continue }
     // Tab moves between the sidebar's fields
     if msg.message == UINT(WM_KEYDOWN) && Int32(msg.wParam) == VK_TAB, let h = mainWindow.hwnd, IsDialogMessageW(h, &msg) { continue }

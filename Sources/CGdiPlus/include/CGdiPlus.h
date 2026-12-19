@@ -86,6 +86,12 @@ int PCC_GDIP GdipCreateBitmapFromFile(const unsigned short *filename, GpImage **
 int PCC_GDIP GdipCreateHICONFromBitmap(GpImage *bitmap, void **hicon);
 int PCC_GDIP GdipSaveImageToFile(GpImage *image, const unsigned short *filename, const PccCLSID *encoder, const void *params);
 int PCC_GDIP GdipDisposeImage(GpImage *image);
+int PCC_GDIP GdipGetImageWidth(GpImage *image, unsigned int *width);
+int PCC_GDIP GdipGetImageHeight(GpImage *image, unsigned int *height);
+int PCC_GDIP GdipSetInterpolationMode(GpGraphics *graphics, int mode);
+int PCC_GDIP GdipDrawImageRectRectI(GpGraphics *graphics, GpImage *image, int dstx, int dsty, int dstwidth, int dstheight,
+                                    int srcx, int srcy, int srcwidth, int srcheight, int srcUnit,
+                                    const void *imageAttributes, void *callback, void *callbackData);
 
 /// CLSID of the PNG encoder.
 static inline PccCLSID PccPngEncoder(void) {

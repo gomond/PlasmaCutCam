@@ -21,6 +21,9 @@ cp "$BIN/pcc" "$ROOT/build/pcc"
 echo "==> Help pages"
 ditto "$ROOT/Help" "$APP/Contents/Resources/Help"   # shown by Help > PlasmaCutCam Help
 
+echo "==> Splash picture"
+cp "$ROOT/Resources/splash.jpg" "$APP/Contents/Resources/splash.jpg"   # splash / About window
+
 echo "==> Icon"
 swift scripts/make_icon.swift "$WORK/icon.png"
 ICONSET="$WORK/AppIcon.iconset"
@@ -32,6 +35,10 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 VERSION="${VERSION:-1.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
+GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
+[[ -n "$GIT_COMMIT" && -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]] && GIT_COMMIT="$GIT_COMMIT+"
+BUILD_DATE="$(date +%Y-%m-%d)"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -43,7 +50,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>PlasmaCutCam</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
+  <key>PCCGitCommit</key><string>$GIT_COMMIT</string>
+  <key>PCCBuildDate</key><string>$BUILD_DATE</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
