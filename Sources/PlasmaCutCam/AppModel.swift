@@ -92,6 +92,8 @@ final class AppModel {
     var showGCode = false
     /// The G-code file saved last, while the job is unchanged since: the G-code panel shows exactly that file.
     var savedGCode: SavedGCode?
+    /// The Send to MASSO sheet (MassoSendView).
+    var showMassoSend = false
     var showRapids = true
     var showLeads = true
     /// Dimensions over the parts, to check sizes. A view setting only: not part of the job file.
@@ -476,6 +478,35 @@ final class AppModel {
         } catch {
             alert("Could not write G-code", error.localizedDescription)
         }
+    }
+
+    /// File ▸ Send to MASSO…: opens the sheet that posts the job and sends it through MASSO Link 3.
+    func sendToMasso() {
+        guard !toolpath.cuts.isEmpty else {
+            alert("Nothing to send", "There are no toolpaths. Import a drawing and make sure an operation is enabled.")
+            return
+        }
+        showMassoSend = true
+    }
+
+    /// The name the G-code gets on the MASSO's USB drive.
+    var massoFileName: String {
+        let bad = CharacterSet(charactersIn: "/\\:*?\"<>|")
+        let base = project.name.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
+        return (base.isEmpty ? "Job" : base) + "." + currentPost.fileExtension
+    }
+
+    /// Posts the job into PlasmaCutCam's own folder for MASSO Link to read, and returns the file.
+    func writeGCodeForMasso(named name: String) throws -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let dir = base.appendingPathComponent("PlasmaCutCam/Sent to MASSO", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = currentPost.outputURL(for: dir.appendingPathComponent(name))
+        let text = currentPost.generate(project: project, toolpath: toolpath,
+                                        programName: url.deletingPathExtension().lastPathComponent)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        savedGCode = SavedGCode(url: url, text: text)   // the G-code panel shows the file that was sent
+        return url
     }
 
     // MARK: Editing helpers
