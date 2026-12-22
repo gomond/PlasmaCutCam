@@ -28,7 +28,16 @@ struct ContentView: View {
                     .frame(minWidth: 260, idealWidth: 320, maxWidth: 600)
             }
         }
+        .overlay(alignment: .top) {
+            if let d = model.cloudDownload {
+                CloudDownloadBanner(download: d) { model.cancelCloudDownload() }
+                    .padding(.top, 12)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.cloudDownload)
         .toolbar { toolbar }
+        .sheet(isPresented: $model.showMassoSend) { MassoSendView(model: model) }
         .onReceive(NotificationCenter.default.publisher(for: .pccShowHelp)) { note in
             if let page = note.object as? String { HelpCenter.shared.page = page }
             openWindow(id: "help")
@@ -116,6 +125,8 @@ struct ContentView: View {
                 .help("Show G-code")
             Button { model.exportGCode() } label: { Label("Post G-code", systemImage: "square.and.arrow.up") }
                 .help("Run post processor and save G-code (⌘E)")
+            Button { model.sendToMasso() } label: { Label("Send to MASSO", systemImage: "paperplane") }
+                .help("Post the job and send it to the MASSO's USB drive through MASSO Link (⌥⌘E)")
         }
     }
 }
@@ -212,6 +223,7 @@ struct GCodePanel: View {
                     NSPasteboard.general.setString(text, forType: .string)
                 }
                 Button("Save…") { model.exportGCode() }
+                Button("Send to MASSO…") { model.sendToMasso() }
             }
             .padding(8)
             Divider()

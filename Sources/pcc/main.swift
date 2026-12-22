@@ -31,6 +31,8 @@ func usage() -> Never {
       --png <file>        render a preview image of the toolpaths
       --dims              show part dimensions in the --png image
       --save <file.pcc>   save the project
+      --masso <machine>   send the G-code to this MASSO (name or id in MASSO Link 3, which must be running)
+      --masso-folder <f>  folder on the MASSO's USB drive (default: the top of the drive)
     """)
     exit(2)
 }
@@ -114,8 +116,31 @@ let post = PostLibrary.post(id: project.machine.postID)
 let gcode = post.generate(project: project, toolpath: tp)
 if let out = opts["-o"] {
     try gcode.write(toFile: out, atomically: true, encoding: .utf8)
-} else if opts["--png"] == nil && opts["--save"] == nil {
+} else if opts["--png"] == nil && opts["--save"] == nil && opts["--masso"] == nil {
     print(gcode, terminator: "")
+}
+
+if let machineKey = opts["--masso"] {
+    // write the file MASSO Link sends: the -o file, or one in the temporary folder
+    let file = opts["-o"].map { URL(fileURLWithPath: $0) }
+        ?? FileManager.default.temporaryDirectory.appendingPathComponent(project.name + "." + post.fileExtension)
+    if opts["-o"] == nil { try gcode.write(to: file, atomically: true, encoding: .utf8) }
+    do {
+        let client = try MassoLinkClient.connect(clientName: "pcc")
+        let machines = try await client.machines()
+        guard let m = MassoLinkClient.find(machineKey, in: machines) else {
+            log("masso: no machine called \"\(machineKey)\" in MASSO Link. Machines: "
+                + (machines.isEmpty ? "none" : machines.map(\.name).joined(separator: ", ")))
+            exit(2)
+        }
+        let t = try await client.send(file: file, toMachine: m.id, folder: opts["--masso-folder"])
+        let done = try await client.waitUntilFinished(t)
+        if let why = done.failureText { log("masso: \(why)"); exit(5) }
+        log("masso: sent \(file.lastPathComponent) to \(m.name)")
+    } catch {
+        log("masso: \(error.localizedDescription)")
+        exit(5)
+    }
 }
 
 if let save = opts["--save"] {

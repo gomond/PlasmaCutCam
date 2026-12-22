@@ -9,7 +9,7 @@
 <main>
 <div class="crumb"><a href="index.html">PlasmaCutCam Help</a></div>
 <h1>MASSO and G-code</h1>
-<p class="lead">Save the G-code for the machine, and see exactly what the MASSO DTHC post writes.</p>
+<p class="lead">Save the G-code for the machine or send it straight to the MASSO, and see exactly what the MASSO DTHC post writes.</p>
 
 <h2>Posting G-code</h2>
 <ol class="steps">
@@ -17,8 +17,58 @@
   <li>Choose <span class="ui">File ▸ Post G-code…</span> (<kbd>⌘E</kbd>) or press <span class="ui">Post G-code</span> in the toolbar.</li>
   <li>Choose where to save. The file gets the post's extension (<code>.nc</code> for MASSO) once, even if you type it yourself.
     If the file already exists you're asked before it's replaced.</li>
-  <li>Copy the file to the MASSO (USB stick or network) and load it.</li>
+  <li>Copy the file to the MASSO (USB stick or network) and load it, or use <a href="#send">Send to MASSO</a> instead.</li>
 </ol>
+
+<h2 id="send">Sending straight to the MASSO</h2>
+<p><span class="ui">File ▸ Send to MASSO…</span> (<kbd>⌥⌘E</kbd>, or <span class="ui">Send to MASSO</span> in the toolbar)
+posts the job and sends the G-code to the USB drive in the MASSO over the network, through MASSO's own
+MASSO Link 3 program. No USB stick needed.</p>
+
+<h3>Once, before the first send</h3>
+<ol class="steps">
+  <li>Install <strong>MASSO Link 3.00 or later</strong> on this Mac (from MASSO's documentation site) and allow it through the firewall.</li>
+  <li>On the controller, set the MASSO Link access code in <span class="ui">F1 Setup ▸ Settings ▸ Network</span>.</li>
+  <li>In MASSO Link, add your machine (<span class="ui">Add a machine</span>) and type the access code.</li>
+  <li>Leave a USB drive in the controller.</li>
+</ol>
+
+<h3>Sending a job</h3>
+<ol class="steps">
+  <li>Start MASSO Link (it can stay in the background).</li>
+  <li>In PlasmaCutCam choose <span class="ui">File ▸ Send to MASSO…</span>.</li>
+  <li>Pick the <span class="ui">Machine</span>. Its status (ready, cutting, alarm…) shows below it.</li>
+  <li>Type the <span class="ui">USB folder</span> to put the file in, for example <code>/Jobs</code>, or leave it empty
+    for the top of the drive. The machine and folder are remembered.</li>
+  <li>Check the <span class="ui">File name</span> (the job's name and the post's extension), then press <span class="ui">Send</span>.
+    A file with the same name on the drive is replaced.</li>
+  <li>At the MASSO, load the file and start it as usual.</li>
+</ol>
+
+<div class="tip"><p><strong>Nothing moves.</strong> MASSO Link can only put files on the drive: it can't start, stop or
+move the machine. You still load and start every job at the machine.</p></div>
+
+<ul>
+  <li>You can send while the machine is cutting. MASSO Link sends more slowly then, so the cut isn't disturbed.
+    PlasmaCutCam won't send a file with the same name as the job that's running: give it another name.</li>
+  <li>A copy of each file sent is kept in <code>~/Library/Application Support/PlasmaCutCam/Sent to MASSO</code>.</li>
+  <li>If the post processor isn't the MASSO post, the window warns you before you send.</li>
+</ul>
+
+<h3>If it doesn't work</h3>
+<table class="wrap">
+  <tr><th>Message</th><th>What to do</th></tr>
+  <tr><td>MASSO Link isn't running</td><td>Start MASSO Link 3 on this Mac, then press <span class="ui">Refresh</span>. MASSO Link 2.x doesn't work with Send to MASSO.</td></tr>
+  <tr><td>MASSO Link has no machines yet</td><td>Add the MASSO in MASSO Link, then press <span class="ui">Refresh</span>.</td></tr>
+  <tr><td>needs its access code / wrong access code</td><td>Type the code from <span class="ui">F1 Setup ▸ Settings ▸ Network</span> in MASSO Link.</td></tr>
+  <tr><td>not connected</td><td>Check the MASSO is on and on the same network as this Mac (or that the Mac is on My MASSO Network).</td></tr>
+  <tr><td>No USB drive in the machine</td><td>Put a USB drive in the controller and send again.</td></tr>
+  <tr><td>in use by MASSO Link on another computer</td><td>Only one MASSO Link can be connected to a MASSO. Close it on the other computer.</td></tr>
+</table>
+
+<h3>From the command line</h3>
+<p>The <code>pcc</code> tool inside the app can send too: <code>pcc part.dxf --masso "My Plasma" --masso-folder /Jobs</code>.
+Add <code>-o file.nc</code> to keep a copy of the G-code.</p>
 
 <div class="warn"><p><strong>Dry-run new G-code first</strong> (torch off, or air only) and check the touch-off sequence on
 your machine before cutting.</p></div>

@@ -92,6 +92,8 @@ final class AppModel {
     var showGCode = false
     /// The G-code file saved last, while the job is unchanged since: the G-code panel shows exactly that file.
     var savedGCode: SavedGCode?
+    /// The Send to MASSO sheet (MassoSendView).
+    var showMassoSend = false
     var showRapids = true
     var showLeads = true
     /// Dimensions over the parts, to check sizes. A view setting only: not part of the job file.
@@ -126,6 +128,8 @@ final class AppModel {
     var pendingFitRect: Rect?
     var cursor: Vec2?
     var message: String?
+    /// A file being fetched from iCloud before it opens or imports (see `whenLocal`).
+    var cloudDownload: CloudDownload?
     var posts: [PostProcessor] = PostLibrary.all()
 
     // simulation
@@ -296,6 +300,40 @@ final class AppModel {
     func open(url: URL) {
         let ext = url.pathExtension.lowercased()
         if Importer.extensions.contains(ext) { importDrawing(url: url); return }
+        whenLocal(url) { self.openJob(url: url) }
+    }
+
+    /// Runs `then` once `url`'s contents are on this Mac: straight away for an ordinary file. For one
+    /// whose contents are still in iCloud, the download happens off the main thread with a banner and
+    /// Cancel, so a slow or stuck iCloud can't freeze the app. Opening another file replaces the wait.
+    func whenLocal(_ url: URL, then: @escaping () -> Void) {
+        guard CloudFiles.needsDownload(url) else { then(); return }
+        let d = CloudDownload(url: url)
+        cloudDownload = d
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        Task.detached {
+            // Reading the placeholder makes macOS fetch the contents; this waits until they're here.
+            let result = Result { _ = try Data(contentsOf: url) }
+            await MainActor.run {
+                guard self.cloudDownload?.id == d.id else { return }   // cancelled or replaced
+                self.cloudDownload = nil
+                switch result {
+                case .success: then()
+                case .failure(let e):
+                    self.alert("Could not download \u{201C}\(url.lastPathComponent)\u{201D} from iCloud", e.localizedDescription)
+                }
+            }
+        }
+    }
+
+    /// Stops waiting for an iCloud download (macOS may still finish it in the background).
+    func cancelCloudDownload() {
+        guard let d = cloudDownload else { return }
+        cloudDownload = nil
+        message = "Stopped waiting for \u{201C}\(d.name)\u{201D} to download from iCloud."
+    }
+
+    private func openJob(url: URL) {
         do {
             let p = try Project.decode(Data(contentsOf: url))
             simStop()
@@ -368,6 +406,10 @@ final class AppModel {
     }
 
     func importDrawing(url: URL) {
+        whenLocal(url) { self.importLocalDrawing(url: url) }
+    }
+
+    private func importLocalDrawing(url: URL) {
         let ext = url.pathExtension.lowercased()
         if ext == "sc" || ext == "solidcraft" {
             // SolidCraft rebuilds the design first, which takes a moment: do it off the main thread.
@@ -476,6 +518,35 @@ final class AppModel {
         } catch {
             alert("Could not write G-code", error.localizedDescription)
         }
+    }
+
+    /// File ▸ Send to MASSO…: opens the sheet that posts the job and sends it through MASSO Link 3.
+    func sendToMasso() {
+        guard !toolpath.cuts.isEmpty else {
+            alert("Nothing to send", "There are no toolpaths. Import a drawing and make sure an operation is enabled.")
+            return
+        }
+        showMassoSend = true
+    }
+
+    /// The name the G-code gets on the MASSO's USB drive.
+    var massoFileName: String {
+        let bad = CharacterSet(charactersIn: "/\\:*?\"<>|")
+        let base = project.name.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
+        return (base.isEmpty ? "Job" : base) + "." + currentPost.fileExtension
+    }
+
+    /// Posts the job into PlasmaCutCam's own folder for MASSO Link to read, and returns the file.
+    func writeGCodeForMasso(named name: String) throws -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let dir = base.appendingPathComponent("PlasmaCutCam/Sent to MASSO", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = currentPost.outputURL(for: dir.appendingPathComponent(name))
+        let text = currentPost.generate(project: project, toolpath: toolpath,
+                                        programName: url.deletingPathExtension().lastPathComponent)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        savedGCode = SavedGCode(url: url, text: text)   // the G-code panel shows the file that was sent
+        return url
     }
 
     // MARK: Editing helpers
