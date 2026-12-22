@@ -28,6 +28,14 @@ struct ContentView: View {
                     .frame(minWidth: 260, idealWidth: 320, maxWidth: 600)
             }
         }
+        .overlay(alignment: .top) {
+            if let d = model.cloudDownload {
+                CloudDownloadBanner(download: d) { model.cancelCloudDownload() }
+                    .padding(.top, 12)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.cloudDownload)
         .toolbar { toolbar }
         .sheet(isPresented: $model.showMassoSend) { MassoSendView(model: model) }
         .onReceive(NotificationCenter.default.publisher(for: .pccShowHelp)) { note in

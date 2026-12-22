@@ -128,6 +128,8 @@ final class AppModel {
     var pendingFitRect: Rect?
     var cursor: Vec2?
     var message: String?
+    /// A file being fetched from iCloud before it opens or imports (see `whenLocal`).
+    var cloudDownload: CloudDownload?
     var posts: [PostProcessor] = PostLibrary.all()
 
     // simulation
@@ -298,6 +300,40 @@ final class AppModel {
     func open(url: URL) {
         let ext = url.pathExtension.lowercased()
         if Importer.extensions.contains(ext) { importDrawing(url: url); return }
+        whenLocal(url) { self.openJob(url: url) }
+    }
+
+    /// Runs `then` once `url`'s contents are on this Mac: straight away for an ordinary file. For one
+    /// whose contents are still in iCloud, the download happens off the main thread with a banner and
+    /// Cancel, so a slow or stuck iCloud can't freeze the app. Opening another file replaces the wait.
+    func whenLocal(_ url: URL, then: @escaping () -> Void) {
+        guard CloudFiles.needsDownload(url) else { then(); return }
+        let d = CloudDownload(url: url)
+        cloudDownload = d
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        Task.detached {
+            // Reading the placeholder makes macOS fetch the contents; this waits until they're here.
+            let result = Result { _ = try Data(contentsOf: url) }
+            await MainActor.run {
+                guard self.cloudDownload?.id == d.id else { return }   // cancelled or replaced
+                self.cloudDownload = nil
+                switch result {
+                case .success: then()
+                case .failure(let e):
+                    self.alert("Could not download \u{201C}\(url.lastPathComponent)\u{201D} from iCloud", e.localizedDescription)
+                }
+            }
+        }
+    }
+
+    /// Stops waiting for an iCloud download (macOS may still finish it in the background).
+    func cancelCloudDownload() {
+        guard let d = cloudDownload else { return }
+        cloudDownload = nil
+        message = "Stopped waiting for \u{201C}\(d.name)\u{201D} to download from iCloud."
+    }
+
+    private func openJob(url: URL) {
         do {
             let p = try Project.decode(Data(contentsOf: url))
             simStop()
@@ -370,6 +406,10 @@ final class AppModel {
     }
 
     func importDrawing(url: URL) {
+        whenLocal(url) { self.importLocalDrawing(url: url) }
+    }
+
+    private func importLocalDrawing(url: URL) {
         let ext = url.pathExtension.lowercased()
         if ext == "sc" || ext == "solidcraft" {
             // SolidCraft rebuilds the design first, which takes a moment: do it off the main thread.
