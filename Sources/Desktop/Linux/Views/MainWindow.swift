@@ -452,7 +452,8 @@ final class MainWindow {
     // MARK: Menus
 
     indirect enum MenuEntry {
-        /// id (action name), title, accelerator (GTK syntax), enabled, toggle state (nil: plain item)
+        /// id (action name), title, accelerators (GTK syntax, several separated by spaces), enabled,
+        /// toggle state (nil: plain item)
         case item(String, String, String?, enabled: Bool, toggle: Bool?, () -> Void)
         case separator
         case label(String)
@@ -499,7 +500,7 @@ final class MainWindow {
             ]),
             ("_Edit", [
                 item("undo", "_Undo", "<Control>z", enabled: m.canUndo) { m.undo() },
-                item("redo", "_Redo", "<Control><Shift>z", enabled: m.canRedo) { m.redo() },
+                item("redo", "_Redo", "<Control><Shift>z <Control>y", enabled: m.canRedo) { m.redo() },
                 .separator,
                 item("select-all", "Select _All", "<Control>a", enabled: editing) { m.sketchSelectAll() },
             ]),
@@ -559,10 +560,10 @@ final class MainWindow {
                     if let toggle { g_simple_action_set_state(action, g_variant_new_boolean(toggle ? 1 : 0)) }
                     if let accel, !accelsSet.contains(id) {
                         accelsSet.insert(id)
-                        let c = strdup(accel)
-                        var arr: [UnsafePointer<CChar>?] = [UnsafePointer(c), nil]
+                        let cs = accel.split(separator: " ").map { strdup(String($0)) }
+                        var arr: [UnsafePointer<CChar>?] = cs.map { UnsafePointer($0) } + [nil]
                         arr.withUnsafeMutableBufferPointer { gtk_application_set_accels_for_action(app, "win." + id, $0.baseAddress) }
-                        free(c)
+                        cs.forEach { free($0) }
                     }
                 case .separator: signature += "-;"
                 case .label(let t): signature += "l\(t);"
@@ -640,8 +641,8 @@ final class MainWindow {
     }
 
     private func saveSettings() {
-        var w: gint = 0, h: gint = 0
-        gtk_window_get_default_size(window.window, &w, &h)
+        // the size it has now (GTK doesn't always copy a resize into the default size)
+        let w = gtk_widget_get_width(window), h = gtk_widget_get_height(window)
         settings.maximized = gtk_window_is_maximized(window.window) != 0
         if !settings.maximized, w > 0, h > 0 { settings.width = Int(w); settings.height = Int(h) }
         settings.sidebarWidth = Double(gtk_paned_get_position(outerPaned.paned))

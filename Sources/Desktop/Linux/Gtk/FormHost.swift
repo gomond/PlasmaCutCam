@@ -224,8 +224,14 @@ final class FormHost {
         } else {
             e = gtk_entry_new()!
             on(rawp(e), "activate") { [weak self] in
-                self?.commits[rawp(e)]?()
-                if let self { self.justCommitted = e }
+                guard let self else { return }
+                self.commits[rawp(e)]?()
+                // let the refresh this commit causes show the model's value (e.g. rounded), then go
+                // back to protecting whatever is typed next
+                self.justCommitted = e
+                UI.async { [weak self] in
+                    UI.async { if self?.justCommitted == e { self?.justCommitted = nil } }
+                }
             }
         }
         s.editor = e
@@ -274,9 +280,16 @@ final class FormHost {
         if multiline {
             let buf = gtk_text_view_get_buffer(e.textView)
             if textViewText(e) != v { gtk_text_buffer_set_text(buf, v, -1) }
-        } else if entryText(e) != v {
-            gtk_editable_set_text(e.editable, v)
+        } else {
+            replaceText(e, v)
         }
+    }
+
+    /// Sets an entry's text, keeping the cursor at the end (set_text puts it at the start).
+    private func replaceText(_ e: W, _ v: String) {
+        guard entryText(e) != v else { return }
+        gtk_editable_set_text(e.editable, v)
+        gtk_editable_set_position(e.editable, -1)
     }
 
     private func entryText(_ e: W) -> String { gtk_editable_get_text(e.editable).map { String(cString: $0) } ?? "" }
@@ -326,10 +339,10 @@ final class FormHost {
                 let t = self.entryText(e).replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
                 if let d = Double(t), d.isFinite {
                     if Self.format(d, digits) != Self.format(v, digits) { set(d) }
-                    gtk_editable_set_text(e.editable, Self.format(d, digits))
+                    self.replaceText(e, Self.format(d, digits))
                 } else {
                     beep()
-                    gtk_editable_set_text(e.editable, Self.format(v, digits))
+                    self.replaceText(e, Self.format(v, digits))
                 }
             }
             reverts[rawp(e)] = { gtk_editable_set_text(e.editable, Self.format(v, digits)) }
