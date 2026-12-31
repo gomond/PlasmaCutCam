@@ -48,6 +48,7 @@ struct PlasmaCutCamApp: App {
                 Button("Save As…") { model.save(as: true) }.keyboardShortcut("s", modifiers: [.command, .shift])
                 Divider()
                 Button("Post G-code…") { model.exportGCode() }.keyboardShortcut("e")
+                Button("Send to MASSO…") { model.sendToMasso() }.keyboardShortcut("e", modifiers: [.command, .option])
             }
             CommandGroup(replacing: .undoRedo) { UndoMenuItems(model: model) }
             CommandMenu("Part") { PartMenuItems(model: model) }

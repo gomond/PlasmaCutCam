@@ -93,6 +93,7 @@ panel is plain text without colours or line numbers, and it doesn't open by itse
 | Simulation | Animated playback with torch position, completed cuts highlighted, scrub slider, speed 1×–100×. |
 | Estimates | Pierce count, cut length, rapid length, run time. Warnings for open contours, features too small for the kerf, parts off the sheet. |
 | Posts | **MASSO with MASSO DTHC (default)**, Mach3/Mach4 THC (G31 touch-off), generic RS-274 fixed Z, LinuxCNC QtPlasmaC, GRBL/FluidNC (no Z). Editable JSON templates. |
+| Send to MASSO | **File ▸ Send to MASSO…** (⌥⌘E) posts the job and sends it to a MASSO's USB drive over the network through MASSO Link 3's local API (MASSO Link must be running). Shows the machine's status; won't overwrite the file of a running job. The API can't move a machine. CLI: `pcc part.dxf --masso "My Plasma" --masso-folder /Jobs`. |
 | Files | Jobs saved as `.pcc` (JSON). Undo/redo. |
 | Dimensions | *View ▸ Show Dimensions* (⌥⌘D) overlays each part's overall width and height, hole diameters and cut-out sizes to check a drawing before cutting. View only: never saved, cut or posted. `pcc --png out.png --dims` draws them in the preview. |
 | CLI | `build/pcc drawing.dxf --qty 10 --post qtplasmac -o out.ngc --png preview.png`; several drawings with their own quantities: `build/pcc ring.dxf=4 washer.dxf=30 --sheet 1220x800 --rotate 45 -o job.nc` (run `build/pcc` alone for all options) |
@@ -103,7 +104,7 @@ panel is plain text without colours or line numbers, and it doesn't open by itse
 2. **Tools** tab → enter your cut chart values (the defaults are only examples — use your torch maker's chart).
 3. **Operations** tab → the default *Cut parts* operation cuts everything. Add marking / center-punch operations as needed and restrict them to layers.
 4. **Job** tab → sheet size, material, units, post processor, safe Z, touch-off settings.
-5. Press ▶ to simulate, then **Post G-code** (⌘E).
+5. Press ▶ to simulate, then **Post G-code** (⌘E), or **Send to MASSO** (⌥⌘E) to send it straight to the machine through MASSO Link 3.
 
 Canvas: drag empty space or right-drag to pan, scroll wheel / pinch / ⌘-scroll to zoom, double-click or F to fit, space to play/pause.
 Opening a job or importing a drawing zooms to its parts; Zoom to Fit (⌘0, F or double-click) shows the whole sheet.
