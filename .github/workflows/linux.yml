@@ -3,10 +3,10 @@
 # - Every push to main, and every pull request: build and test, and keep the .tar.gz and .deb as
 #   downloadable artifacts of the run (Actions tab > the run > Artifacts).
 # - Run workflow (Actions tab > Linux build > Run workflow): the same, with the version you type.
-# - Pushing a tag such as v1.9 (but not v1.9-mac or v1.9-win): build that version and attach
-#   PlasmaCutCam-linux-<version>-x86_64.tar.gz and plasmacutcam_<version>_amd64.deb to the GitHub
-#   release of that tag (the same release the Windows build attaches its files to), creating it as a
-#   pre-release if it doesn't exist yet. Tag v1.9-linux works too.
+# - Pushing a tag v1.9-linux: build version 1.9 and publish PlasmaCutCam-linux-1.9-x86_64.tar.gz and
+#   plasmacutcam_1.9_amd64.deb as the pre-release "PlasmaCutCam 1.9 for Linux", the way v1.9-mac is
+#   the Mac release. A plain v1.9 tag (not -mac or -win) attaches the files to that tag's release,
+#   the one the Windows build makes, instead.
 name: Linux build
 
 on:
@@ -104,8 +104,10 @@ jobs:
               if ! grep -q "^## Linux" <<<"$body"; then gh release edit "$tag" --notes "$body"$'\n\n'"$section"; fi
               exit 0
             fi
+            # v1.9-linux: a Linux release of its own, like v1.9-mac for the Mac; v1.9: shared with Windows
+            if [[ "$tag" == *-linux ]]; then title="PlasmaCutCam $v for Linux (preview)"; else title="PlasmaCutCam $v (preview)"; fi
             notes="PlasmaCutCam $v."$'\n\n'"$section"
-            if gh release create "$tag" "${files[@]}" --prerelease --title "PlasmaCutCam $v (preview)" --notes "$notes"; then exit 0; fi
+            if gh release create "$tag" "${files[@]}" --prerelease --title "$title" --notes "$notes"; then exit 0; fi
             sleep 20
           done
           echo "Could not update the release."; exit 1
