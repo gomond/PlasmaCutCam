@@ -263,6 +263,8 @@ enum AppIcon {
 /// (toolpaths, nesting) reports back through this instead of the main dispatch queue, which a Win32
 /// message loop does not drain.
 enum UI {
+    /// A timer from `after`, for `cancel`.
+    typealias TimerID = UINT_PTR
     static let postMessage = UINT(WM_APP + 1)
     static var target: HWND?
     private static let lock = NSLock()
@@ -356,3 +358,9 @@ import Observation
 
 /// WinSDK also has a `UUID` (the C GUID struct); in this module UUID means Foundation's.
 typealias UUID = Foundation.UUID
+
+/// Native Windows path (backslashes) for display and the shell.
+func nativePath(_ url: URL) -> String {
+    url.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } ?? url.path }
+        .replacingOccurrences(of: "/", with: "\\")
+}

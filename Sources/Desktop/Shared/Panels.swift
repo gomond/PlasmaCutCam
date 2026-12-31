@@ -385,7 +385,7 @@ struct Sidebar {
         rows.append(.picker("Post processor", posts.map(\.name), posts.firstIndex { $0.id == m.postID }) { i in model.project.machine.postID = posts[i].id })
         rows.append(.note(model.currentPost.notes, key: "job:postnotes"))
         rows.append(.buttons([
-            FormButton("Customise post\u{2026}", tip: "Copies this post to a JSON file you can edit, then shows it in File Explorer") { customisePost() },
+            FormButton("Customise post\u{2026}", tip: "Copies this post to a JSON file you can edit, then shows it in \(Dialogs.fileManagerName)") { customisePost() },
             FormButton("Reload posts") { model.reloadPosts() },
         ], key: "job-posts"))
         let isMasso = m.postID.hasPrefix("masso")

@@ -1,10 +1,10 @@
 import Foundation
-import WinSDK
 import Observation
 import CAMCore
 
-// Windows port of Sources/PlasmaCutCam/AppModel.swift. The logic is the same; open/save panels,
-// alerts and timers go through Win32 (Dialogs, UI) instead of AppKit.
+// The Windows and Linux app model: a port of Sources/PlasmaCutCam/AppModel.swift (the Mac's). The logic
+// is the same; open/save panels, alerts and timers go through each platform's `Dialogs` and `UI`
+// (Windows/Win32, Linux/Gtk) instead of AppKit.
 
 enum SidebarTab: String, CaseIterable, Identifiable {
     case parts = "Parts", operations = "Operations", tools = "Tools", job = "Job"
@@ -131,7 +131,7 @@ final class AppModel {
     var simSpeed: Double = 5
     var simActive = false
     private(set) var timeline = SimTimeline()
-    private var simTimer: UINT_PTR?
+    private var simTimer: UI.TimerID?
 
     // nesting
     var nestProgress: Double?
@@ -636,7 +636,7 @@ final class AppModel {
 
     func reloadPosts() { posts = PostLibrary.all() }
 
-    /// A job name usable as a file name (Windows forbids \ / : * ? " < > |).
+    /// A job name usable as a file name on Windows and Linux (Windows forbids \ / : * ? " < > |).
     func safeFileName(_ s: String) -> String {
         let bad = Set("\\/:*?\"<>|")
         let t = String(s.map { bad.contains($0) ? "-" : $0 }).trimmingCharacters(in: .whitespaces)

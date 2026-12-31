@@ -12,7 +12,7 @@ name: Windows build
 on:
   push:
     branches: [main]
-    tags: ['v*', '!v*-mac']
+    tags: ['v*', '!v*-mac', '!v*-linux']
   pull_request:
   workflow_dispatch:
     inputs:

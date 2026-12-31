@@ -11,7 +11,7 @@
 
 ## Approach: native Win32 front end in Swift
 
-The Windows app is a new SwiftPM target, `PlasmaCutCamWin`, written in Swift against the Win32 API
+The Windows app is a SwiftPM target, `PlasmaCutCamWin` (now in `Sources/Desktop`), written in Swift against the Win32 API
 (`WinSDK`), linked straight to CAMCore. Options that were considered and rejected:
 
 | Option | Why not |
@@ -78,7 +78,9 @@ form helper covers them.
 
 ## Follow-ups (not in this pass)
 
-- Move the shared app logic (model, undo, simulation, editor commands) into one `AppCore` target that
-  both front ends use. That needs a Mac to check the SwiftUI app still builds.
+- ~~Share the app logic with another front end.~~ Done for Linux: the app model, drawing-editor commands,
+  recent files, sidebar panels, form rows and help moved to `Sources/Desktop/Shared`, used by both the
+  Windows (`Sources/Desktop/Windows`) and Linux (`Sources/Desktop/Linux`) apps; see `docs/linux-port.md`.
+  The Mac app still has its own SwiftUI copy.
 - An installer (Inno Setup or MSIX) with a `.pcc` file association, and code signing.
 - In-app help with search (WebView2), and `pcc --png` on Windows through the GDI+ canvas.
