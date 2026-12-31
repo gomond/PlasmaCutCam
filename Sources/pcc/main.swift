@@ -133,6 +133,13 @@ if let machineKey = opts["--masso"] {
                 + (machines.isEmpty ? "none" : machines.map(\.name).joined(separator: ", ")))
             exit(2)
         }
+        let status = try await client.status(machine: m.id)
+        if let loaded = status.job?.file,
+           status.state == "running" || status.state == "waiting",
+           (loaded as NSString).lastPathComponent.caseInsensitiveCompare(file.lastPathComponent) == .orderedSame {
+            log("masso: \(m.name) is running \(loaded); choose another output file name")
+            exit(5)
+        }
         let t = try await client.send(file: file, toMachine: m.id, folder: opts["--masso-folder"])
         let done = try await client.waitUntilFinished(t)
         if let why = done.failureText { log("masso: \(why)"); exit(5) }
