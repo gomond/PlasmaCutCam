@@ -1,7 +1,7 @@
 import Foundation
 
 /// Recently opened or saved jobs and imported drawings, for File ▸ Open Recent.
-/// Windows port: kept as a JSON list of paths in the app's data folder (no bookmarks).
+/// Windows and Linux: kept as a JSON list of paths in the app's data folder (no bookmarks).
 struct RecentFiles {
     static let maxPerKind = 10
 
@@ -69,17 +69,11 @@ struct RecentFiles {
 }
 
 enum AppFolders {
-    /// %APPDATA%\PlasmaCutCam (the same place CAMCore keeps custom posts).
+    /// %APPDATA%\PlasmaCutCam on Windows, ~/.local/share/PlasmaCutCam on Linux (where CAMCore keeps custom posts).
     static var data: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
             .appendingPathComponent("PlasmaCutCam", isDirectory: true)
     }
-}
-
-/// Native Windows path (backslashes) for display and the shell.
-func nativePath(_ url: URL) -> String {
-    url.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } ?? url.path }
-        .replacingOccurrences(of: "/", with: "\\")
 }
 
 func timeString(_ s: Double) -> String {

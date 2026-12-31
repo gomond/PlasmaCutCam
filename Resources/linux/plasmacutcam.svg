@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PlasmaCutCam app icon (the same drawing as scripts/make_icon.swift and make_icon.ps1) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#292e38"/>
+      <stop offset="1" stop-color="#12141a"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="15" result="b"/>
+      <feFlood flood-color="#ff8000"/>
+      <feComposite in2="b" operator="in" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="spark" x="-200%" y="-200%" width="500%" height="500%">
+      <feGaussianBlur stdDeviation="20" result="b"/>
+      <feFlood flood-color="#99d9ff"/>
+      <feComposite in2="b" operator="in" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="180" ry="180"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <!-- drawn with y up, as in make_icon.swift -->
+    <g transform="translate(0,1024) scale(1,-1)">
+      <rect x="190" y="230" width="644" height="360" fill="#8c949e"/>
+      <path d="M 662.00,410.00 L 624.22,446.46 L 633.35,498.17 L 581.36,505.46 L 558.35,552.66 L 512.00,528.00 L 465.65,552.66 L 442.64,505.46 L 390.65,498.17 L 399.78,446.46 L 362.00,410.00 L 399.78,373.54 L 390.65,321.83 L 442.64,314.54 L 465.65,267.34 L 512.00,292.00 L 558.35,267.34 L 581.36,314.54 L 633.35,321.83 L 624.22,373.54 L 662.00,410.00 Z M 557,410 A 45,45 0 1,0 467,410 A 45,45 0 1,0 557,410 Z" fill="#383840" fill-rule="evenodd" fill-opacity="1"/>
+      <path d="M 662.00,410.00 L 624.22,446.46 L 633.35,498.17 L 581.36,505.46 L 558.35,552.66 L 512.00,528.00 L 465.65,552.66 L 442.64,505.46 L 390.65,498.17 L 399.78,446.46 L 362.00,410.00 L 399.78,373.54 L 390.65,321.83 L 442.64,314.54 L 465.65,267.34 L 512.00,292.00 L 558.35,267.34 L 581.36,314.54 L 633.35,321.83 L 624.22,373.54 L 662.00,410.00 Z M 557,410 A 45,45 0 1,0 467,410 A 45,45 0 1,0 557,410 Z" fill="none" stroke="#ff8c1a" stroke-width="14" stroke-linejoin="round" filter="url(#glow)"/>
+      <rect x="628" y="500" width="68" height="300" fill="#d9dee6"/>
+      <path d="M 628,500 L 696,500 L 662,430 Z" fill="#d9dee6"/>
+      <circle cx="662" cy="410" r="22" fill="#d9f2ff" filter="url(#spark)"/>
+    </g>
+  </g>
+</svg>

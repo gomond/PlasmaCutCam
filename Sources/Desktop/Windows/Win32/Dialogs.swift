@@ -4,6 +4,8 @@ import Foundation
 /// File dialogs, message boxes, the clipboard and the shell.
 enum Dialogs {
     static var owner: HWND?
+    /// What the system's file browser is called, for messages.
+    static let fileManagerName = "File Explorer"
 
     /// `filters`: (description, "*.dxf;*.svg") pairs.
     static func openFiles(title: String, filters: [(String, String)], multiple: Bool) -> [URL] {

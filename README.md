@@ -1,8 +1,9 @@
 # PlasmaCutCam
 
-A CAM program for CNC plasma tables, native on macOS (Apple Silicon) and Windows, covering the whole
-job from drawing to G-code: import a drawing → assign operations and tools → nest → simulate → post G-code.
-Both versions share the same drawing, toolpath, nesting and G-code engine (`Sources/CAMCore`).
+A CAM program for CNC plasma tables, native on macOS (Apple Silicon), Windows and Linux, covering the
+whole job from drawing to G-code: import a drawing → assign operations and tools → nest → simulate → post G-code.
+All three share the same drawing, toolpath, nesting and G-code engine (`Sources/CAMCore`); Windows and
+Linux also share their app model and sidebar panels (`Sources/Desktop/Shared`).
 
 ## Build & run
 
@@ -69,13 +70,43 @@ program is not signed either, so SmartScreen warns the same way.
 
 Development: `swift build`, `swift test`, `swift run PlasmaCutCam` work as on the Mac.
 
-The Windows screens are a native Win32 app written in Swift (`Sources/PlasmaCutCamWin`), drawn with
+The Windows screens are a native Win32 app written in Swift (`Sources/Desktop/Windows`), drawn with
 GDI+. It has the same tabs, toolbar, canvas, drawing editor, lead editing, nesting, simulation and
 G-code panel as the Mac app. Differences: shortcuts use Ctrl instead of ⌘ (Ctrl+Y redoes, Ctrl+G shows
 the G-code, Ctrl+Alt+P plays the simulation, F1 opens Help), Help opens in your web browser, and
 settings, recent files and custom posts live in `%LOCALAPPDATA%\PlasmaCutCam`. On Windows the G-code
 panel is plain text without colours or line numbers, and it doesn't open by itself after posting.
 `docs/windows-port-plan.md` describes how the port is put together.
+
+## Linux
+
+Needs a 64-bit Linux with GTK 4.10 or later: Ubuntu 24.04, Debian 13, Fedora 40, Linux Mint 22 or newer.
+To build, install Swift 6 ([swift.org](https://www.swift.org/install/linux/)) and the GTK 4 development
+files, then run the build script:
+
+```bash
+sudo apt install libgtk-4-dev libxml2-dev libcurl4-openssl-dev librsvg2-bin   # Ubuntu / Debian
+scripts/build_linux.sh --version 1.9 --deb
+```
+
+It makes:
+
+- `build/PlasmaCutCam/`: a portable folder with the Swift runtime in `lib/`. Run `./PlasmaCutCam`, or
+  `./install.sh` to add it to the applications menu, open `.pcc` jobs with it and put `plasmacutcam`
+  and `pcc` in `~/.local/bin` (`./install.sh --system` installs for every user; `./uninstall.sh` removes it).
+- `build/PlasmaCutCam-linux-<version>-x86_64.tar.gz`: that folder, packed.
+- `build/plasmacutcam_<version>_amd64.deb` (with `--deb`): installs into `/opt/plasmacutcam` with a menu entry.
+
+GitHub Actions (`.github/workflows/linux.yml`) builds and tests it on every push to `main` and every pull
+request, and attaches the `.tar.gz` and `.deb` to the release when a version tag is pushed.
+
+Development: `swift build`, `swift test`, `swift run PlasmaCutCam`.
+
+The Linux screens are a GTK 4 app written in Swift (`Sources/Desktop/Linux`), drawn with Cairo. They
+match the Windows app: the same menus, toolbar, tabs, canvas, drawing editor, lead editing, nesting,
+simulation and G-code panel, with Ctrl shortcuts (Ctrl+Shift+Z or Ctrl+Y redoes, F1 opens Help in your
+browser). The app follows the desktop's light or dark style. Settings, recent files, the tool library
+and custom posts live in `~/.local/share/PlasmaCutCam`. `docs/linux-port.md` describes how it is put together.
 
 ## Features
 
@@ -258,10 +289,15 @@ plate alignment, rotary tube cutting, binary DXF, and per-contour lead settings 
 ```
 Sources/CAMCore        geometry (offset, chaining), DXF/SVG/SolidCraft import, model, toolpaths, nesting, posts, renderer
 Sources/PlasmaCutCam   SwiftUI/AppKit Mac app
-Sources/PlasmaCutCamWin  Win32 Windows app (Swift + WinSDK, drawn with GDI+)
+Sources/Desktop/Shared   app model, sidebar panels and help for the Windows and Linux apps
+Sources/Desktop/Windows  Win32 Windows app (Swift + WinSDK, drawn with GDI+)
+Sources/Desktop/Linux    GTK 4 Linux app (Swift, drawn with Cairo)
 Sources/CGdiPlus       C declarations for the GDI+ flat API, used by the Windows app
+Sources/CGtk           GTK 4 module map and C helpers, used by the Linux app
 Sources/pcc            command-line front end
 Tests/CAMCoreTests     unit tests
-scripts/               build_app.sh, make_dmg.sh, make_icon.swift (Mac); build_windows.ps1, make_icon.ps1, PlasmaCutCam.iss (Windows); make_samples.py
+scripts/               build_app.sh, make_dmg.sh, make_icon.swift (Mac); build_windows.ps1, make_icon.ps1, PlasmaCutCam.iss (Windows);
+                       build_linux.sh, linux/install.sh, linux/uninstall.sh (Linux); make_samples.py
+Resources/linux/       the app icon as SVG, for Linux
 Samples/               test drawings
 ```

@@ -1,0 +1,111 @@
+# Builds PlasmaCutCam for Linux on a GitHub Ubuntu runner with scripts/build_linux.sh.
+#
+# - Every push to main, and every pull request: build and test, and keep the .tar.gz and .deb as
+#   downloadable artifacts of the run (Actions tab > the run > Artifacts).
+# - Run workflow (Actions tab > Linux build > Run workflow): the same, with the version you type.
+# - Pushing a tag such as v1.9 (but not v1.9-mac or v1.9-win): build that version and attach
+#   PlasmaCutCam-linux-<version>-x86_64.tar.gz and plasmacutcam_<version>_amd64.deb to the GitHub
+#   release of that tag (the same release the Windows build attaches its files to), creating it as a
+#   pre-release if it doesn't exist yet. Tag v1.9-linux works too.
+name: Linux build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*', '!v*-mac', '!v*-win']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build (shown in the app and in the file names)
+        default: '1.9'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SWIFT_VERSION: 6.0.3
+
+jobs:
+  build:
+    # GTK 4.10+ is needed (Ubuntu 24.04); the package then runs on Ubuntu 24.04, Debian 13 and newer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: version
+        run: |
+          v=0.0-dev
+          if [ "${{ github.ref_type }}" = tag ]; then
+            v=$(echo "${{ github.ref_name }}" | sed -e 's/^v//' -e 's/-linux$//')
+          elif [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            v="${{ github.event.inputs.version }}"
+          fi
+          if ! echo "$v" | grep -Eq '^[0-9]+(\.[0-9]+){0,3}(-dev)?$'; then echo "Bad version '$v': use numbers like 1.9"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Building version $v"
+
+      - name: Install GTK 4 and build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-4-dev libxml2-dev libcurl4-openssl-dev librsvg2-bin
+
+      - name: Install Swift ${{ env.SWIFT_VERSION }}
+        run: |
+          curl -fsSL "https://download.swift.org/swift-$SWIFT_VERSION-release/ubuntu2404/swift-$SWIFT_VERSION-RELEASE/swift-$SWIFT_VERSION-RELEASE-ubuntu24.04.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/swift-$SWIFT_VERSION-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+
+      - name: Test
+        run: swift test
+
+      - name: Build app, archive and .deb
+        run: scripts/build_linux.sh --version ${{ steps.version.outputs.version }} --deb
+
+      - name: Check the package runs without Swift
+        run: |
+          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" build/PlasmaCutCam/pcc build/PlasmaCutCam/Samples/bracket.dxf -o "$RUNNER_TEMP/bracket.nc"
+          head -3 "$RUNNER_TEMP/bracket.nc"
+          ! LD_LIBRARY_PATH= ldd build/PlasmaCutCam/PlasmaCutCam | grep "not found"
+
+      - name: Keep the files with the run
+        uses: actions/upload-artifact@v5
+        with:
+          name: PlasmaCutCam-linux-${{ steps.version.outputs.version }}
+          path: |
+            build/PlasmaCutCam-linux-*.tar.gz
+            build/plasmacutcam_*.deb
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ github.ref_name }}"
+          v="${{ steps.version.outputs.version }}"
+          files=(build/PlasmaCutCam-linux-*.tar.gz build/plasmacutcam_*.deb)
+          section="## Linux"$'\n\n'"For 64-bit Linux with GTK 4.10 or later (Ubuntu 24.04, Debian 13, Fedora 40, Linux Mint 22 or newer)."$'\n\n'
+          section+="- **Ubuntu / Debian:** download **$(basename "${files[1]}")** and open it, or run \`sudo apt install ./$(basename "${files[1]}")\`."$'\n'
+          section+="- **Any distribution:** download **$(basename "${files[0]}")**, unpack it, and run \`./install.sh\` in the folder (or just \`./PlasmaCutCam\`)."$'\n\n'
+          section+="SHA-256:"$'\n'
+          for f in "${files[@]}"; do section+="- \`$(basename "$f")\`: \`$(sha256sum "$f" | cut -d' ' -f1)\`"$'\n'; done
+          # the Windows build may be creating the same release at the same moment: try a few times
+          for attempt in 1 2 3; do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "${files[@]}" --clobber
+              body=$(gh release view "$tag" --json body -q .body)
+              if ! grep -q "^## Linux" <<<"$body"; then gh release edit "$tag" --notes "$body"$'\n\n'"$section"; fi
+              exit 0
+            fi
+            notes="PlasmaCutCam $v."$'\n\n'"$section"
+            if gh release create "$tag" "${files[@]}" --prerelease --title "PlasmaCutCam $v (preview)" --notes "$notes"; then exit 0; fi
+            sleep 20
+          done
+          echo "Could not update the release."; exit 1
